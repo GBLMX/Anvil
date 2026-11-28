@@ -66,6 +66,7 @@ var allowedSyscalls = []uint32{
 	unix.SYS_INOTIFY_RM_WATCH,
 	unix.SYS_WAIT4,
 	unix.SYS_PIPE2,
+	unix.SYS_SOCKETPAIR,
 	unix.SYS_DUP2,
 	unix.SYS_FCNTL,
 	unix.SYS_GETUID,

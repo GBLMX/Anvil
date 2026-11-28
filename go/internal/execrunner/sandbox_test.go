@@ -40,6 +40,14 @@ func TestSandboxHelper(t *testing.T) {
 		_ = unix.Close(fd)
 		os.Exit(6)
 	}
+	// socketpair is local IPC, not network access: Node/libuv and tokio-based
+	// tools abort at startup without it, while AF_INET stays denied above.
+	pair, err := unix.Socketpair(unix.AF_UNIX, unix.SOCK_STREAM|unix.SOCK_CLOEXEC, 0)
+	if err != nil {
+		os.Exit(17)
+	}
+	_ = unix.Close(pair[0])
+	_ = unix.Close(pair[1])
 	if err := unix.Unshare(unix.CLONE_NEWUSER); !errors.Is(err, unix.EPERM) {
 		os.Exit(15)
 	}

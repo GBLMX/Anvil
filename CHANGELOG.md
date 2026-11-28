@@ -128,6 +128,9 @@ post-`0.5.0` feature line.
   item instead of filtering the list.
 - Completion and signature-help requests now advertise context support, send
   `isRetrigger`, and keep the server's `sortText` order before the user types.
+- The exec sandbox allows `socketpair` for local IPC, so Node/libuv and
+  tokio-based tools (for example `vite-plus` shims used as language servers)
+  no longer abort while network sockets stay denied.
 
 ### Removed
 - `anvil-core` no longer exports benchmark-only `RopeBuffer`/`GapBuffer` or
