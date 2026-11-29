@@ -12,7 +12,6 @@ pub enum ToolSource {
     UserCommands,
     Managed,
     SearchPath,
-    UserProfile,
     Module,
 }
 
@@ -24,7 +23,6 @@ impl ToolSource {
             Self::UserCommands => "user-commands",
             Self::Managed => "managed",
             Self::SearchPath => "search-path",
-            Self::UserProfile => "user-profile",
             Self::Module => "module",
         }
     }

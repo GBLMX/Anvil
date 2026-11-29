@@ -60,6 +60,6 @@ mod tests {
             }
         }
         assert_eq!(resolved.tool, "/opt/lua-language-server");
-        assert_eq!(resolved.source, anvil_lsp_client::ToolSource::UserProfile);
+        assert_eq!(resolved.source, anvil_lsp_client::ToolSource::UserCommands);
     }
 }

@@ -1102,9 +1102,15 @@ pub fn settings_check(workspace: &Path, project_trusted: bool) -> SettingsCheck 
                     let probe = Path::new("probe").with_extension(extension);
                     let settings = crate::resolve_lsp_settings(&probe, workspace);
                     let tool = settings.as_ref().map(|settings| settings.tool.clone());
-                    let source = settings
-                        .as_ref()
-                        .map(|settings| settings.source.as_str().to_owned());
+                    let source = settings.as_ref().map(|settings| {
+                        if settings.source == anvil_lsp_client::ToolSource::UserCommands
+                            && lsp_profile(&probe).is_some()
+                        {
+                            "user-profile".to_owned()
+                        } else {
+                            settings.source.as_str().to_owned()
+                        }
+                    });
                     let path = settings.as_ref().and_then(|settings| {
                         let path = Path::new(&settings.tool);
                         (path.is_absolute() && path.is_file()).then(|| path.display().to_string())
@@ -1193,7 +1199,7 @@ pub(crate) fn lsp_profile(probe: &Path) -> Option<anvil_lsp_client::LspSettings>
     )?;
     Some(anvil_lsp_client::LspSettings {
         tool,
-        source: anvil_lsp_client::ToolSource::UserProfile,
+        source: anvil_lsp_client::ToolSource::UserCommands,
         args,
         language_id: language_id.clone(),
         root_markers: profile.root_markers.clone(),
@@ -3028,7 +3034,7 @@ mod tests {
         assert_eq!(profile.args, ["--stdio", "--log"]);
         assert_eq!(profile.root_markers, [".luarc.json"]);
         assert_eq!(profile.label, "lua test");
-        assert_eq!(profile.source, anvil_lsp_client::ToolSource::UserProfile);
+        assert_eq!(profile.source, anvil_lsp_client::ToolSource::UserCommands);
         assert_eq!(profile.env["LUA_LOG"], "debug");
         assert_eq!(profile.settings["diagnostics"], true);
         assert!(unrelated.is_none());
