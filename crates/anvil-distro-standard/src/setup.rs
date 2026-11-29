@@ -141,17 +141,72 @@ impl LanguageStatus {
                 .as_deref()
                 .is_some_and(|label| label.eq_ignore_ascii_case(filter))
     }
+
+    fn matches_profile(&self, filter: &str) -> bool {
+        let filter = filter.trim().to_ascii_lowercase();
+        self.matches(&filter)
+            || match self.name {
+                "Rust" => matches!(filter.as_str(), "rust" | "rs" | "rust-analyzer"),
+                "Haskell" => matches!(filter.as_str(), "haskell" | "hs" | "hls"),
+                "Go" => matches!(filter.as_str(), "go" | "gopls"),
+                "Python" => matches!(
+                    filter.as_str(),
+                    "python" | "py" | "pyright" | "pylsp" | "basedpyright"
+                ),
+                "TypeScript" => matches!(
+                    filter.as_str(),
+                    "typescript" | "ts" | "typescript-language-server"
+                ),
+                "TSX" => filter == "tsx",
+                "JavaScript" => matches!(filter.as_str(), "javascript" | "js"),
+                "JSX" => filter == "jsx",
+                "C" | "C++" => matches!(filter.as_str(), "c" | "cpp" | "c++" | "clangd"),
+                "Java" => matches!(filter.as_str(), "java" | "jdtls"),
+                "Lua" => matches!(filter.as_str(), "lua" | "lua-language-server"),
+                "JSON" => matches!(
+                    filter.as_str(),
+                    "json" | "jsonc" | "vscode-json-language-server"
+                ),
+                "YAML" => matches!(filter.as_str(), "yaml" | "yml" | "yaml-language-server"),
+                "Shell" => matches!(
+                    filter.as_str(),
+                    "shell" | "sh" | "bash" | "zsh" | "bash-language-server"
+                ),
+                "Markdown" => matches!(filter.as_str(), "markdown" | "md" | "marksman"),
+                "TOML" => matches!(filter.as_str(), "toml" | "taplo"),
+                "HTML" => matches!(filter.as_str(), "html" | "htm"),
+                "CSS" => matches!(filter.as_str(), "css" | "scss" | "less"),
+                "Zig" => matches!(filter.as_str(), "zig" | "zls"),
+                "LaTeX" => matches!(filter.as_str(), "latex" | "tex"),
+                "Typst" => matches!(filter.as_str(), "typst" | "typ"),
+                _ => false,
+            }
+    }
+}
+
+pub(super) struct SetupRequest {
+    pub mode: SetupMode,
+    pub json: bool,
+    pub plain: bool,
+    pub tool: Option<String>,
+    pub profile: Option<String>,
+    pub yes: bool,
+    pub no_input: bool,
 }
 
 pub(super) fn run_setup(
-    mode: SetupMode,
-    json_output: bool,
-    plain: bool,
-    tool: Option<String>,
-    yes: bool,
-    no_input: bool,
+    request: SetupRequest,
     service: Option<&dyn LanguageToolingService>,
 ) -> Result<i32, RunError> {
+    let SetupRequest {
+        mode,
+        json: json_output,
+        plain,
+        tool,
+        profile,
+        yes,
+        no_input,
+    } = request;
     let cwd = env::current_dir().map_err(|error| RunError::Args(error.to_string()))?;
     let mut statuses = collect(&cwd, service);
     if let Some(filter) = tool {
@@ -160,6 +215,17 @@ pub(super) fn run_setup(
             return Err(RunError::Args(format!(
                 "unknown setup tool or language: {filter}"
             )));
+        }
+    }
+    if let Some(profile) = profile {
+        let filters = profile
+            .split(',')
+            .map(str::trim)
+            .filter(|filter| !filter.is_empty())
+            .collect::<Vec<_>>();
+        statuses.retain(|status| filters.iter().any(|filter| status.matches_profile(filter)));
+        if statuses.is_empty() {
+            return Err(RunError::Args(format!("unknown setup profile: {profile}")));
         }
     }
     if mode == SetupMode::Apply {
@@ -710,5 +776,8 @@ mod tests {
         assert!(status.matches("Rust"));
         assert!(status.matches("rust-analyzer"));
         assert!(!status.matches("gopls"));
+        assert!(status.matches_profile("rust"));
+        assert!(status.matches_profile("rs"));
+        assert!(!status.matches_profile("ts"));
     }
 }

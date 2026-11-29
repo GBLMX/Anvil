@@ -89,7 +89,8 @@ registry. Release layouts install it as
 ```
 
 Taplo uses the schema for validation, completion, and descriptions.
-The schema includes `[lsp.commands]` and per-root `[lsp.roots]` profiles.
+The schema includes `[lsp.commands]`, explicit `[lsp.profiles]`, and per-root
+`[lsp.roots]` profiles.
 
 Language-scoped editor values live in `$XDG_CONFIG_HOME/anvil/languages.toml`
 and, for trusted primary roots, `<root>/.anvil/languages.toml`:
@@ -99,6 +100,10 @@ and, for trusted primary roots, `<root>/.anvil/languages.toml`:
 soft_wrap = true
 format_on_save = true
 ```
+
+Executable LSP profiles belong in user `settings.toml` as
+`[lsp.profiles.<language_id>]`; `languages.toml` remains limited to
+non-executable language-scoped editor values.
 
 `anvil settings languages-schema` prints the generated schema; release layouts
 install it as `share/anvil/languages.schema.json`. Only registry entries marked

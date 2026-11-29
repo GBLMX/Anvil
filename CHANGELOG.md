@@ -11,6 +11,9 @@ post-`0.5.0` feature line.
 - Haskell support: `.hs` syntax highlighting and symbols via
   `official-language-haskell`, plus built-in `haskell-language-server`
   discovery for `.hs`/`.lhs` files.
+- User `settings.toml` now supports explicit `[lsp.profiles]` definitions, and
+  `anvil setup --profile <lang,...>` filters setup by language profile.
+  `languages.toml` remains limited to non-executable editor values.
 - `anvil-project` provides a UI-neutral project model and a read-only
   `cargo metadata` adapter for roots, targets, source roots, and capabilities.
 - `anvil-integrations` defines closed execution capabilities, descriptor

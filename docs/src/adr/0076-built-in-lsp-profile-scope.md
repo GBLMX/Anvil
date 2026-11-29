@@ -1,7 +1,8 @@
 # ADR-0076: Built-in LSP Profile Scope
 
-- Status: Proposed
-- Version: 1.0.0
+- Status: Proposed; explicit profiles and setup profiles implemented
+  2026-11-29; catalog reduction pending.
+- Version: 1.1.0
 - Date: 2026-11-24
 - Related: [ADR-0025](0025-lsp-and-language-breadth.md),
   [ADR-0032](0032-language-tooling-service.md),
@@ -46,14 +47,47 @@ These five are the curated default surface.
 ### 2. Move other profiles behind explicit configuration
 
 The other ten profiles -- Java, Lua, JSON, YAML, Shell, Markdown, TOML,
-HTML, CSS, and Zig -- become explicit user or root configuration through
-`languages.toml` or an explicit setup profile. They remain supported
-capabilities; they are no longer auto-discovered as part of the default
-catalog.
+HTML, CSS, and Zig -- become explicit user configuration through
+`[lsp.profiles]` in `settings.toml`, or through an explicit setup profile.
+They remain supported capabilities; they are no longer auto-discovered as
+part of the default catalog.
 
 `anvil setup --profile` (or an equivalent first-class explicit setup path)
 must be implemented and tested before a built-in profile is removed. Removal
 without that path is not accepted by this ADR.
+
+### 2.1 `settings.toml` owns executable profiles
+
+`languages.toml` remains the non-executable language overlay file defined by
+[ADR-0053](0053-settings-scopes-and-language-overlays.md). It must not gain
+commands, arguments, environment values, or other execution-bearing profile
+fields.
+
+Explicit profiles use this user-settings shape:
+
+```toml
+[lsp.profiles.lua]
+extensions = ["lua"]
+command = "/home/me/.local/bin/lua-language-server"
+args = []
+root_markers = [".luarc.json", ".stylua.toml"]
+label = "lua-language-server"
+env = {}
+settings = {}
+```
+
+- `extensions` and `command` are required; `args`, `root_markers`, `label`,
+  `env`, and `settings` are optional.
+- Only user `settings.toml` and `ANVIL_SETTINGS` may define profiles. Project
+  settings and project language overlays must reject them.
+- `[lsp.commands]` remains the shorthand command override for an existing
+  profile. `[lsp.roots]` remains the per-root override keyed by canonical
+  root and language id.
+- Resolution order is module provider, explicit user profile, then built-in
+  catalog.
+- `anvil setup --profile` selects a named setup group from the compiled
+  manifest. It may install tools and print the matching `[lsp.profiles]`
+  entry, but it must not write project settings.
 
 ### 3. Preserve lazy launch and the trust boundary
 
@@ -90,7 +124,8 @@ Negative:
 
 - Opening a Java, Lua, JSON, YAML, Shell, Markdown, TOML, HTML/CSS, or Zig
   file no longer finds a built-in profile by default.
-- Users must configure `languages.toml` or run an explicit setup profile.
+- Users must configure `[lsp.profiles]` in `settings.toml` or run an explicit
+  setup profile.
 - The setup `--profile` flag and documentation become release prerequisites.
 - The change reduces default capability, not merely implementation size.
 
@@ -100,14 +135,16 @@ Negative:
   - the default catalog contains exactly the five core profiles;
   - a reverse assertion confirms the ten moved profiles are absent from the
     default catalog;
-  - `languages.toml` and per-root configuration can re-add a moved profile;
+  - user `[lsp.profiles]`, `[lsp.roots]`, and `anvil setup --profile` can
+    re-add or select a moved profile;
   - `anvil setup --profile` (when implemented) resolves the same explicit
     catalog;
   - no LSP process starts before a matching file or request.
 - Failure/cancellation tests:
   - a missing non-core server reports "not configured", not "core profile
     missing";
-  - an untrusted project overlay cannot select an LSP command.
+  - an untrusted project overlay cannot select an LSP command or define a
+    profile;
 - Real surface smoke:
   - `:languages`, doctor, and setup report the same core/default and
     explicitly configured sets.

@@ -1,7 +1,8 @@
 # ADR-0053: Explicit Settings Scopes, Language Overlays, and Registry Completeness
 
-- Status: Accepted; implemented 2026-11-19
-- Version: 1.0.0
+- Status: Accepted; implemented 2026-11-19; profile ownership amended by
+  ADR-0076.
+- Version: 1.1.0
 - Implementation: language scopes, `languages.toml`, generated schemas,
   `settings check`, overlay filters, registry metadata, and alias normalization landed.
 - Date: 2026-11-18
@@ -150,8 +151,9 @@ soft_wrap = true
 
 Only registry entries marked `Language` are accepted there. Unknown keys,
 global-only keys, and executable or command-bearing keys are rejected. LSP
-root profiles remain in the existing `[lsp.roots]` section for now; this ADR
-does not migrate them.
+root profiles remain in the existing `[lsp.roots]` section; ADR-0076 adds
+explicit `[lsp.profiles]` entries to `settings.toml`. This ADR does not move
+executable settings into `languages.toml`.
 
 A separate file keeps `settings.toml` about process defaults and avoids turning
 one file into a catalog of every language-specific behavior. It also gives
@@ -233,11 +235,13 @@ plugin settings registry.
 - Saving remains sparse, atomic, comment-preserving, and writes only the user
   layer.
 - Project and language project layers cannot contribute `[lsp.commands]`,
-  executable paths, environment values, or other execution-bearing keys.
+  `[lsp.profiles]`, executable paths, environment values, or other
+  execution-bearing keys.
 - No secrets are accepted in settings or committed project files.
-- Profiles, a system-wide `/etc/anvil` layer, per-secondary-root project
-  settings, plugin-contributed settings, and automatic hot reload remain
-  deferred and require a separate ADR with a concrete consumer.
+- Explicit profiles are defined by ADR-0076. A system-wide `/etc/anvil` layer,
+  per-secondary-root project settings, plugin-contributed settings, and
+  automatic hot reload remain deferred and require a separate ADR with a
+  concrete consumer.
 
 ## Consequences
 
