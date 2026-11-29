@@ -58,7 +58,7 @@ their decision sections.
 | [0050](0050-discovery-first-language-packs.md) | Discovery-first defaults and compiled language packs | Accepted; implemented 2026-11-19 |
 | [0051](0051-external-editor-reference-models.md) | External editor reference models for UX and language support | Proposed |
 | [0052](0052-language-tool-setup-and-source-resolution.md) | Explicit language tool setup and per-tool source resolution | Accepted; implemented native providers 2026-11-19; managed downloads deferred |
-| [0053](0053-settings-scopes-and-language-overlays.md) | Explicit settings scopes, language overlays, and registry completeness | Accepted; implemented 2026-11-19 |
+| [0053](0053-settings-scopes-and-language-overlays.md) | Explicit settings scopes, language overlays, and registry completeness | Accepted; implemented 2026-11-19; profile ownership amended by ADR-0076 |
 | [0054](0054-file-picker-query-and-index-lifecycle.md) | File picker query, ranking, and index lifecycle | Accepted; implemented 2026-11-19 |
 | [0055](0055-start-dashboard-actions-and-context.md) | Start dashboard actions, focus, and contextual recents | Accepted; implemented 2026-11-19 |
 | [0056](0056-mcp-dual-era-protocol-and-tool-contract.md) | MCP dual-era protocol and structured tool contract | Accepted; implemented 2026-11-20; legacy floor narrowed 2026-11-24 |
@@ -81,7 +81,7 @@ their decision sections.
 | [0073](0073-tui-motion-and-transition-boundary.md) | TUI motion and transition boundary | Accepted; overlay and alert enter fades implemented; TachyonFX deferred |
 | [0074](0074-anvil-tui-state-decomposition-and-crate-boundary.md) | Anvil-TUI state decomposition, dependency direction, and conditional crate extraction | Proposed; dependency-direction gate implemented; state/page extraction pending |
 | [0075](0075-settings-environment-compatibility-surface.md) | Settings environment compatibility surface | Accepted; warning path and migration tests landed 2026-11-28; removal pending |
-| [0076](0076-built-in-lsp-profile-scope.md) | Built-in LSP profile scope | Proposed |
+| [0076](0076-built-in-lsp-profile-scope.md) | Built-in LSP profile scope | Proposed; v1.1.0 moves explicit profiles to settings.toml `[lsp.profiles]` |
 | [0077](0077-benchmark-only-text-backends.md) | Benchmark-only text backends | Accepted; implemented 2026-11-24 |
 | [0078](0078-gateway-authorization-scopes-and-audit.md) | Gateway authorization scopes, trust sources, and audit | Proposed |
 | [0079](0079-document-view-ownership-for-tui-buffers.md) | Document and view ownership for TUI buffers | Accepted; shared document/view store implemented 2026-11-27 |
