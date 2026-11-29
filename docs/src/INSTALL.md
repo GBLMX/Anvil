@@ -155,6 +155,7 @@ anvil --version
 anvil --help
 anvil doctor --profile installed
 anvil setup check
+anvil setup check --profile rust,ts
 anvil setup plan
 ```
 
@@ -162,9 +163,11 @@ anvil setup plan
 language servers; `plan` adds provider commands, prerequisites, and root
 requirements. `apply` installs missing user-level providers after confirmation;
 root-requiring and manual providers are printed and blocked. Use `--json` for
-schema-versioned output or `--plain` for one record per line. Resolution
-follows `ANVIL_LSP_*`, `[lsp.commands]`, and `[lsp.roots]` before user tool
-directories and `PATH`. Successful native installs are recorded in
+schema-versioned output or `--plain` for one record per line.
+`--profile` accepts comma-separated language names. Resolution follows
+`[lsp.profiles]`, `[lsp.commands]`, and `[lsp.roots]` before user tool
+directories and `PATH`; deprecated `ANVIL_LSP_*` overrides still apply after
+their warning. Successful native installs are recorded in
 `$XDG_DATA_HOME/anvil/tools/state.json`.
 
 `anvil doctor` checks the complete release layout, locale, terminal color

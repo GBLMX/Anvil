@@ -45,6 +45,7 @@ pub(super) enum Command {
         json: bool,
         plain: bool,
         tool: Option<String>,
+        profile: Option<String>,
         yes: bool,
         no_input: bool,
     },
@@ -264,6 +265,7 @@ where
     let mut mode = None;
     let mut json = false;
     let mut plain = false;
+    let mut profile = None;
     let mut tool = None;
     let mut yes = false;
     let mut no_input = false;
@@ -302,6 +304,19 @@ where
                 set_setup_tool(&mut tool, value.to_owned())?;
             }
             Some("-h" | "--help") => return Ok(Command::Help),
+            Some("--profile") => {
+                let Some(value) = arguments.next() else {
+                    return Err("--profile requires a language profile".to_owned());
+                };
+                set_setup_profile(&mut profile, value.to_string_lossy().into_owned())?;
+            }
+            Some(value) if value.starts_with("--profile=") => {
+                let value = &value["--profile=".len()..];
+                if value.is_empty() {
+                    return Err("--profile requires a language profile".to_owned());
+                }
+                set_setup_profile(&mut profile, value.to_owned())?;
+            }
             _ => {
                 return Err(format!(
                     "unknown setup option: {}",
@@ -318,6 +333,7 @@ where
         json,
         plain,
         tool,
+        profile,
         yes,
         no_input,
     })
@@ -326,6 +342,17 @@ where
 fn set_setup_tool(tool: &mut Option<String>, value: String) -> Result<(), String> {
     if tool.replace(value).is_some() {
         return Err("--tool may be specified only once".to_owned());
+    }
+    Ok(())
+}
+
+fn set_setup_profile(profile: &mut Option<String>, value: String) -> Result<(), String> {
+    let value = value.trim();
+    if value.is_empty() || value.split(',').any(|item| item.trim().is_empty()) {
+        return Err("--profile requires a language profile".to_owned());
+    }
+    if profile.replace(value.to_owned()).is_some() {
+        return Err("--profile may be specified only once".to_owned());
     }
     Ok(())
 }
@@ -677,6 +704,7 @@ mod tests {
                 json: false,
                 plain: false,
                 tool: None,
+                profile: None,
                 yes: false,
                 no_input: false,
             }
@@ -688,6 +716,7 @@ mod tests {
                 json: true,
                 plain: false,
                 tool: Some("rust-analyzer".to_owned()),
+                profile: None,
                 yes: false,
                 no_input: false,
             }
@@ -699,17 +728,27 @@ mod tests {
                 json: false,
                 plain: true,
                 tool: None,
+                profile: None,
                 yes: false,
                 no_input: false,
             }
         );
         assert_eq!(
-            parse_args(args(&["setup", "apply", "--yes", "--no-input"])).unwrap(),
+            parse_args(args(&[
+                "setup",
+                "apply",
+                "--profile",
+                "rust,ts",
+                "--yes",
+                "--no-input"
+            ]))
+            .unwrap(),
             Command::Setup {
                 mode: SetupMode::Apply,
                 json: false,
                 plain: false,
                 tool: None,
+                profile: Some("rust,ts".to_owned()),
                 yes: true,
                 no_input: true,
             }
@@ -723,6 +762,9 @@ mod tests {
         assert!(parse_args(args(&["setup", "--tool"])).is_err());
         assert!(parse_args(args(&["setup", "--tool=a", "--tool=b"])).is_err());
         assert!(parse_args(args(&["setup", "--wat"])).is_err());
+        assert!(parse_args(args(&["setup", "--profile"])).is_err());
+        assert!(parse_args(args(&["setup", "--profile="])).is_err());
+        assert!(parse_args(args(&["setup", "--profile=a", "--profile=b"])).is_err());
     }
     #[test]
     fn parses_modules_json_and_rejects_unknown_options() {

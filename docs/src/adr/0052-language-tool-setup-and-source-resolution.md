@@ -1,10 +1,11 @@
 # ADR-0052: Explicit Language Tool Setup and Source Resolution
 
-- Status: Accepted; implemented native providers 2026-11-19; managed downloads deferred
-- Version: 1.5.1
-- Implementation: shared source resolver, setup check/plan/apply, provenance state,
-  language/settings diagnostics, and managed-state discovery landed. Managed
-  downloads remain deferred as documented below.
+- Status: Accepted; implemented native providers 2026-11-19; managed downloads
+  deferred.
+- Version: 1.6.0
+- Implementation: shared source resolver, setup check/plan/apply, setup profile
+  filtering, provenance state, language/settings diagnostics, and managed-state
+  discovery landed. Managed downloads remain deferred as documented below.
 - Date: 2026-11-18
 - Related: [ADR-0020](0020-content-addressed-plugin-store.md),
   [ADR-0025](0025-lsp-and-language-breadth.md),
@@ -358,15 +359,16 @@ Negative:
   root-requiring or manual providers before changing anything;
 - successful native apply records tool provenance in
   `$XDG_DATA_HOME/anvil/tools/state.json` with a lock and atomic replacement;
+- `anvil setup --profile <lang,...>` filters the compiled language status set;
+  explicit `[lsp.profiles]` definitions are owned by ADR-0076.
 - Managed downloads are deferred: no current provider lacks a native path, and
   adding an HTTP client is a separate trust/dependency decision. Native
   providers are the only apply path.
-- Deferred setup flags: `--profile`, `--dry-run`, `--quiet`, `--verbose`,
-  `--no-color`, and `--print-path`; usage documents only implemented flags.
-- `:languages` and `anvil doctor` remain read-only.
+- Deferred setup flags: `--dry-run`, `--quiet`, `--verbose`, `--no-color`, and
+  `--print-path`; usage documents only implemented flags.
 - The `:languages` footer points at manual installation and
-  `[lsp.commands]`/`[lsp.roots]`, and states that `doctor` only verifies
-  `PATH`.
+  `[lsp.profiles]`/`[lsp.commands]`/`[lsp.roots]`, and states that `doctor`
+  only verifies `PATH`.
 
 ## Verification
 

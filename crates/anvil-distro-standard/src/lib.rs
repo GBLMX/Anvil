@@ -8,7 +8,7 @@ mod tool_state;
 
 use args::{Command, parse_args};
 use doctor::{json_escape, run_doctor};
-use setup::run_setup;
+use setup::{SetupRequest, run_setup};
 
 const USAGE: &str = "\
 anvil — a terminal editor with a selection-first Rust kernel
@@ -16,7 +16,7 @@ anvil — a terminal editor with a selection-first Rust kernel
 Usage:
   anvil [OPTIONS] [FILE|-]
   anvil doctor [--json] [--profile auto|dev|installed]
-  anvil setup [check|plan|apply] [--json] [--plain] [--tool <id>] [--yes] [--no-input]
+  anvil setup [check|plan|apply] [--json] [--plain] [--tool <id>] [--profile <lang,...>] [--yes] [--no-input]
   anvil modules [--json]
   anvil settings schema
   anvil settings languages-schema
@@ -344,11 +344,23 @@ where
             json,
             plain,
             tool,
+            profile,
             yes,
             no_input,
         }) => {
             let service = compose_language_tooling(distribution)?;
-            run_setup(mode, json, plain, tool, yes, no_input, service.as_deref())
+            run_setup(
+                SetupRequest {
+                    mode,
+                    json,
+                    plain,
+                    tool,
+                    profile,
+                    yes,
+                    no_input,
+                },
+                service.as_deref(),
+            )
         }
         Ok(Command::Modules { json }) => run_modules(distribution, json),
         Ok(Command::SettingsSchema) => {

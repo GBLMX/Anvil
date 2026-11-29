@@ -1,6 +1,7 @@
 # ADR-0076: Built-in LSP Profile Scope
 
-- Status: Proposed; explicit profile ownership amended 2026-11-29.
+- Status: Proposed; explicit profiles and setup profiles implemented
+  2026-11-29; catalog reduction pending.
 - Version: 1.1.0
 - Date: 2026-11-24
 - Related: [ADR-0025](0025-lsp-and-language-breadth.md),

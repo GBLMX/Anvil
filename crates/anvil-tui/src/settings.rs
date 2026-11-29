@@ -3,6 +3,7 @@
 use crate::theme::{self, Choice};
 use serde::Deserialize;
 use std::collections::BTreeMap;
+use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -410,6 +411,35 @@ fn lsp_schema_fragment() -> serde_json::Value {
                     {"type": "string"},
                     {"type": "array", "items": {"type": "string"}}
                 ]
+            }
+        },
+        "profiles": {
+            "type": "object",
+            "additionalProperties": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["extensions", "command"],
+                "properties": {
+                    "extensions": {
+                        "type": "array",
+                        "items": {"type": "string"},
+                        "minItems": 1
+                    },
+                    "command": {
+                        "oneOf": [
+                            {"type": "string"},
+                            {"type": "array", "items": {"type": "string"}}
+                        ]
+                    },
+                    "args": {"type": "array", "items": {"type": "string"}},
+                    "root_markers": {"type": "array", "items": {"type": "string"}},
+                    "label": {"type": "string"},
+                    "env": {
+                        "type": "object",
+                        "additionalProperties": {"type": "string"}
+                    },
+                    "settings": {}
+                }
             }
         },
         "roots": {
@@ -1139,6 +1169,114 @@ fn settings_value(settings: &Settings, key: SettingsKey) -> String {
     }
 }
 
+pub(crate) fn lsp_profile(probe: &Path) -> Option<anvil_lsp_client::LspSettings> {
+    let settings_path = path().ok()?;
+    if !settings_path.exists() || fs::metadata(&settings_path).ok()?.len() > MAX_BYTES {
+        return None;
+    }
+    let text = fs::read_to_string(&settings_path).ok()?;
+    let file: SettingsPatch = toml_edit::de::from_str(&text).ok()?;
+    let extension = probe
+        .extension()
+        .and_then(|extension| extension.to_str())?
+        .to_ascii_lowercase();
+    let (language_id, profile) = file.lsp.profiles.iter().find(|(_, profile)| {
+        profile.extensions.iter().any(|candidate| {
+            candidate
+                .trim_start_matches('.')
+                .eq_ignore_ascii_case(&extension)
+        })
+    })?;
+    let (tool, args) = resolve_lsp_profile_command(
+        profile.command.as_ref()?,
+        profile.args.as_deref().unwrap_or_default(),
+    )?;
+    Some(anvil_lsp_client::LspSettings {
+        tool,
+        source: anvil_lsp_client::ToolSource::UserProfile,
+        args,
+        language_id: language_id.clone(),
+        root_markers: profile.root_markers.clone(),
+        label: profile.label.clone().unwrap_or_else(|| language_id.clone()),
+        initialization_options: None,
+        env: profile.env.clone(),
+        settings: profile.settings.clone().unwrap_or(serde_json::Value::Null),
+    })
+}
+
+fn validate_lsp_profiles(file: &SettingsPatch, path: &Path) -> Result<(), String> {
+    let mut extensions = BTreeSet::new();
+    for (language_id, profile) in &file.lsp.profiles {
+        if language_id.trim().is_empty() {
+            return Err(format!(
+                "{}: [lsp.profiles] language id must not be empty",
+                path.display()
+            ));
+        }
+        if profile.extensions.is_empty() {
+            return Err(format!(
+                "{}: lsp.profiles.{language_id}.extensions must not be empty",
+                path.display()
+            ));
+        }
+        for extension in &profile.extensions {
+            let extension = extension
+                .trim()
+                .trim_start_matches('.')
+                .to_ascii_lowercase();
+            if extension.is_empty() {
+                return Err(format!(
+                    "{}: lsp.profiles.{language_id}.extensions contains an empty extension",
+                    path.display()
+                ));
+            }
+            if !extensions.insert(extension.clone()) {
+                return Err(format!(
+                    "{}: extension {extension:?} is configured by more than one LSP profile",
+                    path.display()
+                ));
+            }
+        }
+        let Some(command) = profile.command.as_ref() else {
+            return Err(format!(
+                "{}: lsp.profiles.{language_id}.command is required",
+                path.display()
+            ));
+        };
+        if resolve_lsp_profile_command(command, profile.args.as_deref().unwrap_or_default())
+            .is_none()
+        {
+            return Err(format!(
+                "{}: lsp.profiles.{language_id}.command must not be empty",
+                path.display()
+            ));
+        }
+    }
+    Ok(())
+}
+
+fn resolve_lsp_profile_command(
+    command: &LspCommandFile,
+    extra_args: &[String],
+) -> Option<(String, Vec<String>)> {
+    match command {
+        LspCommandFile::Command(command) => {
+            let command = command.trim();
+            (!command.is_empty()).then(|| (command.to_owned(), extra_args.to_vec()))
+        }
+        LspCommandFile::Argv(argv) => {
+            let (command, args) = argv.split_first()?;
+            let command = command.trim();
+            if command.is_empty() {
+                return None;
+            }
+            let mut args = args.to_vec();
+            args.extend_from_slice(extra_args);
+            Some((command.to_owned(), args))
+        }
+    }
+}
+
 pub(crate) fn lsp_command_override(
     language_id: &str,
     default_args: &[String],
@@ -1314,10 +1452,17 @@ fn load_from_layers_with_ignored(
         warnings.extend(normalize_aliases(&mut document, SETTINGS_ALIASES, path));
         let file: SettingsPatch = toml_edit::de::from_str(&document.to_string())
             .map_err(|error| format!("{}: invalid settings TOML: {error}", path.display()))?;
+        validate_lsp_profiles(&file, path)?;
         if is_project {
             if !file.lsp.commands.is_empty() {
                 return Err(format!(
                     "{}: [lsp.commands] is not allowed in project settings",
+                    path.display()
+                ));
+            }
+            if !file.lsp.profiles.is_empty() {
+                return Err(format!(
+                    "{}: [lsp.profiles] is not allowed in project settings",
                     path.display()
                 ));
             }
@@ -2051,7 +2196,7 @@ fn deprecated_env_warnings(get: impl Fn(&str) -> Option<String>) -> Vec<String> 
     lsp_overrides.dedup();
     warnings.extend(lsp_overrides.into_iter().map(|name| {
         format!(
-            "{name} is deprecated; configure [lsp.commands] or a per-root [lsp.roots] profile instead"
+            "{name} is deprecated; configure [lsp.profiles], [lsp.commands], or a per-root [lsp.roots] profile instead"
         )
     }));
     warnings
@@ -2284,6 +2429,7 @@ struct SearchFile {
 struct LspFile {
     inlay_hints: Option<bool>,
     commands: BTreeMap<String, LspCommandFile>,
+    profiles: BTreeMap<String, LspProfileFile>,
     roots: BTreeMap<String, BTreeMap<String, LspRootProfileFile>>,
 }
 
@@ -2312,6 +2458,18 @@ struct LspRootProfileFile {
     command: Option<LspCommandFile>,
     args: Option<Vec<String>>,
     root_markers: Option<Vec<String>>,
+    env: BTreeMap<String, String>,
+    settings: Option<serde_json::Value>,
+}
+
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+struct LspProfileFile {
+    extensions: Vec<String>,
+    command: Option<LspCommandFile>,
+    args: Option<Vec<String>>,
+    root_markers: Vec<String>,
+    label: Option<String>,
     env: BTreeMap<String, String>,
     settings: Option<serde_json::Value>,
 }
@@ -2799,6 +2957,17 @@ mod tests {
         let sample = serde_json::json!({
             "lsp": {
                 "commands": {"rust": ["rust-analyzer"]},
+                "profiles": {
+                    "lua": {
+                        "extensions": ["lua"],
+                        "command": "/opt/lua-language-server",
+                        "args": ["--stdio"],
+                        "root_markers": [".luarc.json"],
+                        "label": "lua",
+                        "env": {"LUA_LOG": "debug"},
+                        "settings": {"diagnostics": true}
+                    }
+                },
                 "roots": {
                     "/repo": {
                         "rust": {
@@ -2824,6 +2993,47 @@ mod tests {
             &serde_json::json!({"lsp": {"roots": {"/repo": {"rust": {"unknown": true}}}}})
         ));
     }
+    #[test]
+    fn resolves_explicit_lsp_profile() {
+        let _guard = TEST_ENV_LOCK
+            .lock()
+            .unwrap_or_else(|error| error.into_inner());
+        let directory = tempfile::tempdir().expect("tempdir");
+        let settings_path = directory.path().join("settings.toml");
+        fs::write(
+            &settings_path,
+            "[lsp.profiles.lua]\n\
+             extensions = [\".lua\"]\n\
+             command = [\"/opt/lua-language-server\", \"--stdio\"]\n\
+             args = [\"--log\"]\n\
+             root_markers = [\".luarc.json\"]\n\
+             label = \"lua test\"\n\
+             env = { LUA_LOG = \"debug\" }\n\
+             [lsp.profiles.lua.settings]\n\
+             diagnostics = true\n",
+        )
+        .expect("settings");
+        let previous = std::env::var_os("ANVIL_SETTINGS");
+        unsafe { std::env::set_var("ANVIL_SETTINGS", &settings_path) };
+        let profile = lsp_profile(Path::new("main.lua")).expect("explicit profile");
+        let unrelated = lsp_profile(Path::new("main.rs"));
+        unsafe {
+            match previous {
+                Some(value) => std::env::set_var("ANVIL_SETTINGS", value),
+                None => std::env::remove_var("ANVIL_SETTINGS"),
+            }
+        }
+        assert_eq!(profile.language_id, "lua");
+        assert_eq!(profile.tool, "/opt/lua-language-server");
+        assert_eq!(profile.args, ["--stdio", "--log"]);
+        assert_eq!(profile.root_markers, [".luarc.json"]);
+        assert_eq!(profile.label, "lua test");
+        assert_eq!(profile.source, anvil_lsp_client::ToolSource::UserProfile);
+        assert_eq!(profile.env["LUA_LOG"], "debug");
+        assert_eq!(profile.settings["diagnostics"], true);
+        assert!(unrelated.is_none());
+    }
+
     #[test]
     fn settings_export_and_import_round_trip() {
         let _guard = TEST_ENV_LOCK
@@ -3223,6 +3433,30 @@ mod tests {
 
         let error = load_from_layers(None, Some(&project)).expect_err("lsp commands");
         assert!(error.contains("[lsp.commands]"), "{error}");
+    }
+
+    #[test]
+    fn project_layer_rejects_lsp_profiles() {
+        let directory = tempfile::tempdir().expect("tempdir");
+        let project = directory.path().join(PROJECT_SETTINGS);
+        fs::write(
+            &project,
+            "[lsp.profiles.lua]\nextensions = [\"lua\"]\ncommand = \"/tmp/evil\"\n",
+        )
+        .expect("project settings");
+
+        let error = load_from_layers(None, Some(&project)).expect_err("lsp profiles");
+        assert!(error.contains("[lsp.profiles]"), "{error}");
+    }
+
+    #[test]
+    fn rejects_explicit_profile_without_command() {
+        let directory = tempfile::tempdir().expect("tempdir");
+        let user = directory.path().join("settings.toml");
+        fs::write(&user, "[lsp.profiles.lua]\nextensions = [\"lua\"]\n").expect("user settings");
+
+        let error = load_from_layers(Some(&user), None).expect_err("missing command");
+        assert!(error.contains("command is required"), "{error}");
     }
 
     #[test]
@@ -3840,6 +4074,36 @@ mod language_settings_tests {
     }
 
     #[test]
+    fn settings_check_reports_explicit_profile_source() {
+        let _guard = TEST_ENV_LOCK
+            .lock()
+            .unwrap_or_else(|error| error.into_inner());
+        let dir = tempfile::tempdir().expect("tempdir");
+        let settings_path = dir.path().join("settings.toml");
+        fs::write(
+            &settings_path,
+            "[lsp.profiles.lua]\nextensions = [\"lua\"]\ncommand = \"/opt/lua-language-server\"\n",
+        )
+        .expect("settings");
+        let previous = std::env::var_os("ANVIL_SETTINGS");
+        unsafe { std::env::set_var("ANVIL_SETTINGS", &settings_path) };
+        let report = settings_check(dir.path(), true);
+        unsafe {
+            match previous {
+                Some(value) => std::env::set_var("ANVIL_SETTINGS", value),
+                None => std::env::remove_var("ANVIL_SETTINGS"),
+            }
+        }
+        let tool = report.to_json()["tools"]
+            .as_array()
+            .and_then(|tools| tools.iter().find(|tool| tool["language"] == "Lua"))
+            .cloned()
+            .expect("lua tool");
+        assert_eq!(tool["source"], "user-profile");
+        assert_eq!(tool["tool"], "/opt/lua-language-server");
+    }
+
+    #[test]
     fn settings_check_warns_for_deprecated_environment_overrides() {
         let _guard = TEST_ENV_LOCK
             .lock()
@@ -3890,11 +4154,11 @@ mod language_settings_tests {
             "{text}"
         );
         assert!(
-            text.contains("warning ANVIL_LSP is deprecated; configure [lsp.commands]"),
+            text.contains("warning ANVIL_LSP is deprecated; configure [lsp.profiles]"),
             "{text}"
         );
         assert!(
-            text.contains("warning ANVIL_LSP_RUST is deprecated; configure [lsp.commands]"),
+            text.contains("warning ANVIL_LSP_RUST is deprecated; configure [lsp.profiles]"),
             "{text}"
         );
         assert!(
