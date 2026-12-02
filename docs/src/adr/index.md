@@ -81,7 +81,7 @@ their decision sections.
 | [0073](0073-tui-motion-and-transition-boundary.md) | TUI motion and transition boundary | Accepted; overlay and alert enter fades implemented; TachyonFX deferred |
 | [0074](0074-anvil-tui-state-decomposition-and-crate-boundary.md) | Anvil-TUI state decomposition, dependency direction, and conditional crate extraction | Proposed; dependency-direction gate implemented; state/page extraction pending |
 | [0075](0075-settings-environment-compatibility-surface.md) | Settings environment compatibility surface | Accepted; warning path and migration tests landed 2026-11-28; removal pending |
-| [0076](0076-built-in-lsp-profile-scope.md) | Built-in LSP profile scope | Proposed; explicit profiles and setup profiles implemented 2026-11-29; catalog reduction pending |
+| [0076](0076-built-in-lsp-profile-scope.md) | Built-in LSP profile scope | Proposed; explicit/setup profiles and doctor catalog diff implemented; catalog reduction pending |
 | [0077](0077-benchmark-only-text-backends.md) | Benchmark-only text backends | Accepted; implemented 2026-11-24 |
 | [0078](0078-gateway-authorization-scopes-and-audit.md) | Gateway authorization scopes, trust sources, and audit | Proposed |
 | [0079](0079-document-view-ownership-for-tui-buffers.md) | Document and view ownership for TUI buffers | Accepted; shared document/view store implemented 2026-11-27 |
