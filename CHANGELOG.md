@@ -14,9 +14,9 @@ post-`0.5.0` feature line.
 - User `settings.toml` now supports explicit `[lsp.profiles]` definitions, and
   `anvil setup --profile <lang,...>` filters setup by language profile.
   `languages.toml` remains limited to non-executable editor values.
-- `anvil doctor` reports explicit-profile extension coverage per catalog group
-  and the non-core built-ins that a catalog reduction would drop without
-  `[lsp.profiles]` replacements.
+- `anvil doctor` reports explicit-profile extension coverage and missing
+  executables per catalog group, and the non-core built-ins that a catalog
+  reduction would drop without `[lsp.profiles]` replacements.
 - `anvil-project` provides a UI-neutral project model and a read-only
   `cargo metadata` adapter for roots, targets, source roots, and capabilities.
 - `anvil-integrations` defines closed execution capabilities, descriptor
