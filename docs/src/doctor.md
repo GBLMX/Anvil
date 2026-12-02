@@ -43,6 +43,7 @@ The selected profile and capability details are included in
 | `landlock` | Landlock or seccomp | error only when neither is available |
 | `sandbox` | structured capability report | warn when plugin/exec is degraded; error when untrusted plugins are disabled |
 | `lsp` | no | warn when no supported server is on `PATH` |
+| `lsp-catalog` | no | warn when reducing the built-in catalog would drop non-core profiles without explicit `[lsp.profiles]` coverage |
 
 `anvil-exec-runner` is resolved from `ANVIL_EXEC_RUNNER`, then the gateway
 sibling, then `PATH`. Gateway startup uses the same order.

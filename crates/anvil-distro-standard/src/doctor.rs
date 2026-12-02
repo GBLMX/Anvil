@@ -174,6 +174,7 @@ fn doctor_checks(
         check_landlock(sandbox),
         check_sandbox(sandbox),
         check_lsp(),
+        check_lsp_catalog(),
     ]
 }
 
@@ -588,6 +589,12 @@ const LSP_TOOLS: &[&str] = &[
     "zls",
 ];
 
+const BUILTIN_LSP_GROUPS: usize = 15;
+const CORE_LSP_GROUPS: usize = 5;
+const NON_CORE_LSP: &[&str] = &[
+    "Haskell", "Java", "Lua", "JSON", "YAML", "Shell", "Markdown", "TOML", "HTML", "CSS", "Zig",
+];
+
 fn check_lsp() -> DoctorCheck {
     let Some(path) = env::var_os("PATH") else {
         return check(
@@ -629,6 +636,59 @@ fn check_lsp() -> DoctorCheck {
             "",
         )
     }
+}
+
+fn check_lsp_catalog() -> DoctorCheck {
+    let workspace = env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
+    let report = anvil_tui::settings_check(&workspace, false).to_json();
+    if let Some(error) = report["error"].as_str() {
+        return check(
+            "lsp-catalog",
+            DoctorLevel::Warn,
+            format!("settings check failed: {error}"),
+            "fix settings.toml before shrinking the built-in LSP catalog",
+        );
+    }
+    let tools = report["tools"].as_array().cloned().unwrap_or_default();
+    lsp_catalog_check(&tools)
+}
+
+fn lsp_catalog_check(tools: &[serde_json::Value]) -> DoctorCheck {
+    let explicit = tools
+        .iter()
+        .filter(|tool| tool["source"] == "user-profile")
+        .count();
+    let missing = NON_CORE_LSP
+        .iter()
+        .filter(|label| {
+            !tools
+                .iter()
+                .any(|tool| tool["language"] == **label && tool["source"] == "user-profile")
+        })
+        .copied()
+        .collect::<Vec<_>>();
+    if missing.is_empty() {
+        return check(
+            "lsp-catalog",
+            DoctorLevel::Ok,
+            format!(
+                "{BUILTIN_LSP_GROUPS} built-in groups ({CORE_LSP_GROUPS} core); \
+                 {explicit} explicit profile(s) cover all {} non-core groups",
+                NON_CORE_LSP.len()
+            ),
+            "",
+        );
+    }
+    check(
+        "lsp-catalog",
+        DoctorLevel::Warn,
+        format!(
+            "{BUILTIN_LSP_GROUPS} built-in groups ({CORE_LSP_GROUPS} core); \
+             {explicit} explicit profile(s); catalog reduction would drop: {}",
+            missing.join(", ")
+        ),
+        "define [lsp.profiles.*] or a setup profile for each non-core language before removing its built-in profile",
+    )
 }
 
 fn doctor_json(
@@ -706,6 +766,26 @@ mod tests {
         assert!(report.message.contains("ANVIL_LSP_RUST"));
         assert!(deprecated_settings_env("ANVIL_KEYMAP_PRESET"));
         assert!(!deprecated_settings_env("ANVIL_SETTINGS"));
+    }
+
+    #[test]
+    fn lsp_catalog_diff_reports_missing_explicit_profiles() {
+        let missing = lsp_catalog_check(&[]);
+        assert_eq!(missing.level, DoctorLevel::Warn);
+        assert!(missing.message.contains("Lua"));
+
+        let covered = NON_CORE_LSP
+            .iter()
+            .map(|label| {
+                serde_json::json!({
+                    "language": label,
+                    "source": "user-profile"
+                })
+            })
+            .collect::<Vec<_>>();
+        let complete = lsp_catalog_check(&covered);
+        assert_eq!(complete.level, DoctorLevel::Ok);
+        assert!(complete.message.contains("cover all"));
     }
 
     #[test]
