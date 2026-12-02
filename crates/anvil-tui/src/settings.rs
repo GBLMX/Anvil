@@ -1210,6 +1210,38 @@ pub(crate) fn lsp_profile(probe: &Path) -> Option<anvil_lsp_client::LspSettings>
     })
 }
 
+pub fn explicit_lsp_extensions() -> Vec<String> {
+    let Some(settings_path) = path().ok() else {
+        return Vec::new();
+    };
+    if !settings_path.exists()
+        || fs::metadata(&settings_path)
+            .ok()
+            .is_none_or(|m| m.len() > MAX_BYTES)
+    {
+        return Vec::new();
+    }
+    let Some(file) = fs::read_to_string(&settings_path)
+        .ok()
+        .and_then(|text| toml_edit::de::from_str::<SettingsPatch>(&text).ok())
+    else {
+        return Vec::new();
+    };
+    let mut extensions = BTreeSet::new();
+    for profile in file.lsp.profiles.values() {
+        for extension in &profile.extensions {
+            let extension = extension
+                .trim()
+                .trim_start_matches('.')
+                .to_ascii_lowercase();
+            if !extension.is_empty() {
+                extensions.insert(extension);
+            }
+        }
+    }
+    extensions.into_iter().collect()
+}
+
 fn validate_lsp_profiles(file: &SettingsPatch, path: &Path) -> Result<(), String> {
     let mut extensions = BTreeSet::new();
     for (language_id, profile) in &file.lsp.profiles {

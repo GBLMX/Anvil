@@ -591,8 +591,18 @@ const LSP_TOOLS: &[&str] = &[
 
 const BUILTIN_LSP_GROUPS: usize = 15;
 const CORE_LSP_GROUPS: usize = 5;
-const NON_CORE_LSP: &[&str] = &[
-    "Haskell", "Java", "Lua", "JSON", "YAML", "Shell", "Markdown", "TOML", "HTML", "CSS", "Zig",
+const NON_CORE_LSP: &[(&str, &[&str])] = &[
+    ("Haskell", &["hs", "lhs"]),
+    ("Java", &["java"]),
+    ("Lua", &["lua"]),
+    ("JSON", &["json", "jsonc"]),
+    ("YAML", &["yaml", "yml"]),
+    ("Shell", &["sh", "bash", "zsh"]),
+    ("Markdown", &["md", "markdown"]),
+    ("TOML", &["toml"]),
+    ("HTML", &["html", "htm"]),
+    ("CSS", &["css", "scss", "less"]),
+    ("Zig", &["zig"]),
 ];
 
 fn check_lsp() -> DoctorCheck {
@@ -649,23 +659,30 @@ fn check_lsp_catalog() -> DoctorCheck {
             "fix settings.toml before shrinking the built-in LSP catalog",
         );
     }
-    let tools = report["tools"].as_array().cloned().unwrap_or_default();
-    lsp_catalog_check(&tools)
+    lsp_catalog_check(&anvil_tui::explicit_lsp_extensions())
 }
 
-fn lsp_catalog_check(tools: &[serde_json::Value]) -> DoctorCheck {
-    let explicit = tools
+fn lsp_catalog_check(extensions: &[String]) -> DoctorCheck {
+    let covered = NON_CORE_LSP
         .iter()
-        .filter(|tool| tool["source"] == "user-profile")
+        .filter(|(_, required)| {
+            required.iter().all(|extension| {
+                extensions
+                    .iter()
+                    .any(|candidate| candidate.eq_ignore_ascii_case(extension))
+            })
+        })
         .count();
     let missing = NON_CORE_LSP
         .iter()
-        .filter(|label| {
-            !tools
-                .iter()
-                .any(|tool| tool["language"] == **label && tool["source"] == "user-profile")
+        .filter(|(_, required)| {
+            !required.iter().all(|extension| {
+                extensions
+                    .iter()
+                    .any(|candidate| candidate.eq_ignore_ascii_case(extension))
+            })
         })
-        .copied()
+        .map(|(label, _)| *label)
         .collect::<Vec<_>>();
     if missing.is_empty() {
         return check(
@@ -673,7 +690,7 @@ fn lsp_catalog_check(tools: &[serde_json::Value]) -> DoctorCheck {
             DoctorLevel::Ok,
             format!(
                 "{BUILTIN_LSP_GROUPS} built-in groups ({CORE_LSP_GROUPS} core); \
-                 {explicit} explicit profile(s) cover all {} non-core groups",
+                 explicit profile extensions cover all {} non-core groups",
                 NON_CORE_LSP.len()
             ),
             "",
@@ -684,7 +701,9 @@ fn lsp_catalog_check(tools: &[serde_json::Value]) -> DoctorCheck {
         DoctorLevel::Warn,
         format!(
             "{BUILTIN_LSP_GROUPS} built-in groups ({CORE_LSP_GROUPS} core); \
-             {explicit} explicit profile(s); catalog reduction would drop: {}",
+             explicit profile extensions cover {covered}/{} non-core groups; \
+             catalog reduction would drop: {}",
+            NON_CORE_LSP.len(),
             missing.join(", ")
         ),
         "define [lsp.profiles.*] or a setup profile for each non-core language before removing its built-in profile",
@@ -774,14 +793,13 @@ mod tests {
         assert_eq!(missing.level, DoctorLevel::Warn);
         assert!(missing.message.contains("Lua"));
 
+        let partial = lsp_catalog_check(&["json".to_owned()]);
+        assert_eq!(partial.level, DoctorLevel::Warn);
+        assert!(partial.message.contains("JSON"));
+
         let covered = NON_CORE_LSP
             .iter()
-            .map(|label| {
-                serde_json::json!({
-                    "language": label,
-                    "source": "user-profile"
-                })
-            })
+            .flat_map(|(_, extensions)| extensions.iter().map(|extension| (*extension).to_owned()))
             .collect::<Vec<_>>();
         let complete = lsp_catalog_check(&covered);
         assert_eq!(complete.level, DoctorLevel::Ok);
