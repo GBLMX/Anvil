@@ -103,7 +103,7 @@ mod settings;
 pub(crate) use anvil_tui_theme::theme;
 pub use languages::{language_probes, resolve_lsp_settings, resolve_lsp_settings_with_service};
 use settings::Settings;
-pub use settings::{languages_schema, settings_check, settings_schema};
+pub use settings::{explicit_lsp_extensions, languages_schema, settings_check, settings_schema};
 mod settings_ui;
 pub(crate) use anvil_editor::snippet;
 use anvil_editor::snippet::{Snippet, SnippetSession};
