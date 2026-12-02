@@ -1210,7 +1210,14 @@ pub(crate) fn lsp_profile(probe: &Path) -> Option<anvil_lsp_client::LspSettings>
     })
 }
 
-pub fn explicit_lsp_extensions() -> Vec<String> {
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ExplicitLspProfile {
+    pub language_id: String,
+    pub extensions: Vec<String>,
+    pub tool: String,
+}
+
+pub fn explicit_lsp_profiles() -> Vec<ExplicitLspProfile> {
     let Some(settings_path) = path().ok() else {
         return Vec::new();
     };
@@ -1227,17 +1234,38 @@ pub fn explicit_lsp_extensions() -> Vec<String> {
     else {
         return Vec::new();
     };
+    file.lsp
+        .profiles
+        .iter()
+        .filter_map(|(language_id, profile)| {
+            let (tool, _) = resolve_lsp_profile_command(
+                profile.command.as_ref()?,
+                profile.args.as_deref().unwrap_or_default(),
+            )?;
+            let extensions = profile
+                .extensions
+                .iter()
+                .map(|extension| {
+                    extension
+                        .trim()
+                        .trim_start_matches('.')
+                        .to_ascii_lowercase()
+                })
+                .filter(|extension| !extension.is_empty())
+                .collect();
+            Some(ExplicitLspProfile {
+                language_id: language_id.clone(),
+                extensions,
+                tool,
+            })
+        })
+        .collect()
+}
+
+pub fn explicit_lsp_extensions() -> Vec<String> {
     let mut extensions = BTreeSet::new();
-    for profile in file.lsp.profiles.values() {
-        for extension in &profile.extensions {
-            let extension = extension
-                .trim()
-                .trim_start_matches('.')
-                .to_ascii_lowercase();
-            if !extension.is_empty() {
-                extensions.insert(extension);
-            }
-        }
+    for profile in explicit_lsp_profiles() {
+        extensions.extend(profile.extensions);
     }
     extensions.into_iter().collect()
 }

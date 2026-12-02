@@ -659,10 +659,24 @@ fn check_lsp_catalog() -> DoctorCheck {
             "fix settings.toml before shrinking the built-in LSP catalog",
         );
     }
-    lsp_catalog_check(&anvil_tui::explicit_lsp_extensions())
+    lsp_catalog_check(&anvil_tui::explicit_lsp_profiles())
 }
 
-fn lsp_catalog_check(extensions: &[String]) -> DoctorCheck {
+fn lsp_catalog_check(profiles: &[anvil_tui::ExplicitLspProfile]) -> DoctorCheck {
+    let available = profiles
+        .iter()
+        .filter(|profile| lsp_executable_exists(&profile.tool))
+        .collect::<Vec<_>>();
+    let missing_executables = profiles
+        .iter()
+        .filter(|profile| !lsp_executable_exists(&profile.tool))
+        .map(|profile| format!("{} ({})", profile.language_id, profile.tool))
+        .collect::<Vec<_>>();
+    let extensions = available
+        .iter()
+        .flat_map(|profile| profile.extensions.iter())
+        .cloned()
+        .collect::<Vec<_>>();
     let covered = NON_CORE_LSP
         .iter()
         .filter(|(_, required)| {
@@ -684,30 +698,51 @@ fn lsp_catalog_check(extensions: &[String]) -> DoctorCheck {
         })
         .map(|(label, _)| *label)
         .collect::<Vec<_>>();
-    if missing.is_empty() {
+    if missing.is_empty() && missing_executables.is_empty() {
         return check(
             "lsp-catalog",
             DoctorLevel::Ok,
             format!(
                 "{BUILTIN_LSP_GROUPS} built-in groups ({CORE_LSP_GROUPS} core); \
-                 explicit profile extensions cover all {} non-core groups",
+                 explicit profile executables cover all {} non-core groups",
                 NON_CORE_LSP.len()
             ),
             "",
         );
+    }
+    let mut details = Vec::new();
+    if !missing.is_empty() {
+        details.push(format!(
+            "catalog reduction would drop: {}",
+            missing.join(", ")
+        ));
+    }
+    if !missing_executables.is_empty() {
+        details.push(format!(
+            "missing explicit executables: {}",
+            missing_executables.join(", ")
+        ));
     }
     check(
         "lsp-catalog",
         DoctorLevel::Warn,
         format!(
             "{BUILTIN_LSP_GROUPS} built-in groups ({CORE_LSP_GROUPS} core); \
-             explicit profile extensions cover {covered}/{} non-core groups; \
-             catalog reduction would drop: {}",
+             explicit profile executables cover {covered}/{} non-core groups; {}",
             NON_CORE_LSP.len(),
-            missing.join(", ")
+            details.join("; ")
         ),
-        "define [lsp.profiles.*] or a setup profile for each non-core language before removing its built-in profile",
+        "define [lsp.profiles.*] or a setup profile with an existing executable before removing a built-in profile",
     )
+}
+
+fn lsp_executable_exists(command: &str) -> bool {
+    let path = Path::new(command);
+    if path.is_absolute() || path.components().count() > 1 {
+        path.is_file()
+    } else {
+        anvil_lsp_client::find_tool_path(&[command]).is_some()
+    }
 }
 
 fn doctor_json(
@@ -793,17 +828,31 @@ mod tests {
         assert_eq!(missing.level, DoctorLevel::Warn);
         assert!(missing.message.contains("Lua"));
 
-        let partial = lsp_catalog_check(&["json".to_owned()]);
+        let partial = lsp_catalog_check(&[anvil_tui::ExplicitLspProfile {
+            language_id: "lua".to_owned(),
+            extensions: vec!["lua".to_owned()],
+            tool: "/bin/true".to_owned(),
+        }]);
         assert_eq!(partial.level, DoctorLevel::Warn);
         assert!(partial.message.contains("JSON"));
 
         let covered = NON_CORE_LSP
             .iter()
-            .flat_map(|(_, extensions)| extensions.iter().map(|extension| (*extension).to_owned()))
+            .map(|(label, extensions)| anvil_tui::ExplicitLspProfile {
+                language_id: (*label).to_lowercase(),
+                extensions: extensions.iter().map(|ext| (*ext).to_owned()).collect(),
+                tool: "/bin/true".to_owned(),
+            })
             .collect::<Vec<_>>();
         let complete = lsp_catalog_check(&covered);
         assert_eq!(complete.level, DoctorLevel::Ok);
         assert!(complete.message.contains("cover all"));
+
+        let mut broken = covered;
+        broken[0].tool = "/definitely/missing-language-server".to_owned();
+        let broken = lsp_catalog_check(&broken);
+        assert_eq!(broken.level, DoctorLevel::Warn);
+        assert!(broken.message.contains("missing explicit executables"));
     }
 
     #[test]
