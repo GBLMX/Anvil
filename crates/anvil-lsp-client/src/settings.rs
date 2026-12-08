@@ -467,6 +467,11 @@ fn find_tool_in(candidates: &[&str], directories: &[PathBuf]) -> Option<PathBuf>
     None
 }
 
+/// Resolves server-specific initialization options for an explicit profile.
+pub fn server_initialization_options(tool: &str, source: &Path) -> Option<serde_json::Value> {
+    tsserver_options(tool, source)
+}
+
 fn tsserver_options(tool: &str, source: &Path) -> Option<serde_json::Value> {
     if !tool.ends_with("typescript-language-server") {
         return None;

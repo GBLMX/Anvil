@@ -1197,6 +1197,7 @@ pub(crate) fn lsp_profile(probe: &Path) -> Option<anvil_lsp_client::LspSettings>
         profile.command.as_ref()?,
         profile.args.as_deref().unwrap_or_default(),
     )?;
+    let initialization_options = anvil_lsp_client::server_initialization_options(&tool, probe);
     Some(anvil_lsp_client::LspSettings {
         tool,
         source: anvil_lsp_client::ToolSource::UserCommands,
@@ -1204,7 +1205,7 @@ pub(crate) fn lsp_profile(probe: &Path) -> Option<anvil_lsp_client::LspSettings>
         language_id: language_id.clone(),
         root_markers: profile.root_markers.clone(),
         label: profile.label.clone().unwrap_or_else(|| language_id.clone()),
-        initialization_options: None,
+        initialization_options,
         env: profile.env.clone(),
         settings: profile.settings.clone().unwrap_or(serde_json::Value::Null),
     })
@@ -3100,6 +3101,44 @@ mod tests {
         assert!(unrelated.is_none());
     }
 
+    #[test]
+    fn explicit_profile_keeps_tsserver_initialization_options() {
+        let _guard = TEST_ENV_LOCK
+            .lock()
+            .unwrap_or_else(|error| error.into_inner());
+        let directory = tempfile::tempdir().expect("tempdir");
+        let tsserver = directory.path().join("tsserver.js");
+        fs::write(&tsserver, "").expect("tsserver");
+        let settings_path = directory.path().join("settings.toml");
+        fs::write(
+            &settings_path,
+            "[lsp.profiles.typescript]\n\
+             extensions = [\"ts\"]\n\
+             command = \"/opt/typescript-language-server\"\n",
+        )
+        .expect("settings");
+        let previous_settings = std::env::var_os("ANVIL_SETTINGS");
+        let previous_tsserver = std::env::var_os("ANVIL_TSSERVER");
+        unsafe {
+            std::env::set_var("ANVIL_SETTINGS", &settings_path);
+            std::env::set_var("ANVIL_TSSERVER", &tsserver);
+        }
+        let profile = lsp_profile(Path::new("main.ts")).expect("profile");
+        unsafe {
+            match previous_settings {
+                Some(value) => std::env::set_var("ANVIL_SETTINGS", value),
+                None => std::env::remove_var("ANVIL_SETTINGS"),
+            }
+            match previous_tsserver {
+                Some(value) => std::env::set_var("ANVIL_TSSERVER", value),
+                None => std::env::remove_var("ANVIL_TSSERVER"),
+            }
+        }
+        assert_eq!(
+            profile.initialization_options,
+            Some(serde_json::json!({"tsserver": {"path": tsserver}}))
+        );
+    }
     #[test]
     fn settings_export_and_import_round_trip() {
         let _guard = TEST_ENV_LOCK

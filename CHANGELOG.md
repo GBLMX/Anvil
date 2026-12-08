@@ -118,6 +118,8 @@ post-`0.5.0` feature line.
   and plan review freshness.
 
 ### Fixed
+- Explicit LSP profiles preserve server-specific initialization options such as
+  TypeScript `tsserver` auto-detection instead of dropping them.
 - Split views preserve independent multi-cursor selections, remap them across
   multiple insertions, deletions, and replacements in the shared document, and
   persist them with the workspace session.
