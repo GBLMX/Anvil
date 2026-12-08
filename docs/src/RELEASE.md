@@ -253,7 +253,7 @@ version="${tag#v}"
 signed="dist/anvil-$version"
 
 gh release create "offline-$tag" \
-  --draft --target "$tag" \
+  --draft \
   --title "offline-$tag signing" \
   --notes "Offline-signed assets awaiting verification"
 
@@ -267,8 +267,8 @@ gh release upload "offline-$tag" \
 ```
 
 Use a draft tag that does not start with `v`; a `v*` tag would trigger
-another `Release build`. `Release publish` deletes the offline draft and its
-tag after publishing.
+another `Release build`. `Release publish` deletes the offline draft after
+publishing.
 
 ### 4. Publish
 
