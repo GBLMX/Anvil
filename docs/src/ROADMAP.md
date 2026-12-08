@@ -21,14 +21,15 @@ hardware-backed checksum signature and GitHub build provenance.
 
 ## Current
 
-- `0.8.0` release candidate: the `0.7.0` candidate baseline, P0/P1 feature
-  sets, multi-root routing, cross-workspace process handoff, and the landed
-  `0.7.x` official modules.
+- `0.8.0` is released (2026-12-08); the workspace version remains 0.8.0 while
+  the `0.9.x` cycle is active.
+- The 0.9.x editor and tooling cycle runs through 2027-02-02; see
+  [the 0.9.x plan](plans/active/0.9.x-plan.md).
 - The latest hardening pass closed the open editor, plugin-host, gateway,
   TUI, theme, and icon issues; the workspace gates pass with 1,400 Rust tests
   and 16 explicit ignored/manual tests.
 - The full release layout installs and passes `anvil doctor --profile
-  installed`; the remaining exit gates are tracked below.
+  installed`; the 0.8.0 exit gates are closed.
 - Architecture modernization is active: page/domain state ownership comes
   before `anvil-view`/`anvil-term` extraction; see
   [the modernization plan](plans/active/architecture-modernization-plan.md).

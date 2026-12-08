@@ -81,6 +81,7 @@ the owner.
 
 | Plan | Scope | Status |
 |---|---|---|
+| [0.9.x editor and tooling](plans/active/0.9.x-plan.md) | LSP actions, settings cleanup, tool catalog, palette, state extraction | Active; 8-week timebox |
 | [Architecture modernization](plans/active/architecture-modernization-plan.md) | TUI ownership, state boundaries, headless proof, optional extraction | Active; Phase 1 theme-browser slice landed |
 | [Command architecture](plans/active/command-architecture-plan.md) | registry, keymap trie, effects | Active; partial |
 | [IDE platform](plans/active/ide-platform-plan.md) | project model, workspace index, integration descriptors, debug depth, remote | Active; design accepted, implementation not started |

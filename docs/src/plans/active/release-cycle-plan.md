@@ -41,8 +41,8 @@ it does not define feature content for any release.
 - Process findings: no dedicated `0.8.x` plan tracked the timebox; tracking
   lived in `ROADMAP.md`, `RELEASE.md`, and ADR-0034. The publish job's
   `--cleanup-tag` bug was found after the release and fixed in `132cfbd`.
-- Follow-up: create a `0.9.x` plan before the next cycle, and exercise the
-  publish workflow end to end with the cleanup fix on a later release.
+- Follow-up: the [0.9.x plan](0.9.x-plan.md) is active; exercise the publish
+  workflow end to end with the cleanup fix on a later release.
 
 ## Gates
 
@@ -69,4 +69,4 @@ it does not define feature content for any release.
 
 - ADR: [ADR-0080](../../adr/0080-release-cadence-and-synchronization.md)
 - SPEC: [Release process](../../RELEASE.md)
-- Related plans: [Roadmap](../../ROADMAP.md)
+- Related plans: [0.9.x plan](0.9.x-plan.md), [Roadmap](../../ROADMAP.md)
