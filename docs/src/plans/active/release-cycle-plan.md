@@ -1,8 +1,8 @@
 # Release Cycle Plan
 
-Status: Active; slices 1-5 and 7 landed, slice 6 tracks the first timeboxed milestone.
+Status: Active; slices 1-7 landed.
 Owner: maintainers (BDFL).
-Last reviewed: 2026-11-26
+Last reviewed: 2026-12-08
 
 ## Scope
 
@@ -28,16 +28,29 @@ it does not define feature content for any release.
 | 3 | Pull-request changelog gate with label/body escape | Landed |
 | 4 | `scripts/release-checklist.sh` wired into the tag build | Landed |
 | 5 | `Last reviewed` freshness for active and proposed plans in `docs-check` | Landed |
-| 6 | Run the first 0.x milestone under the 8-week timebox and record the outcome | Pending |
+| 6 | Run the first 0.x milestone under the 8-week timebox and record the outcome | Landed 2026-12-08 |
 | 7 | CI build → offline sign → verified publish handoff | Landed; v0.8.0 published 2026-12-08 |
+
+## 0.8.0 milestone outcome
+
+- Window: 2026-11-22 (`0.7.0`) to 2026-12-08 (`0.8.0`), 16 days inside the
+  8-week timebox; no extension used.
+- Shipped: the 0.8.0 changelog section plus the signing and release gates:
+  two-key custody, multi-key official key set, offline ceremony, CI-input
+  handoff, verified publish, and the published `v0.8.0` release.
+- Process findings: no dedicated `0.8.x` plan tracked the timebox; tracking
+  lived in `ROADMAP.md`, `RELEASE.md`, and ADR-0034. The publish job's
+  `--cleanup-tag` bug was found after the release and fixed in `132cfbd`.
+- Follow-up: create a `0.9.x` plan before the next cycle, and exercise the
+  publish workflow end to end with the cleanup fix on a later release.
 
 ## Gates
 
 - Decision ADR: ADR-0080.
 - Contract/spec: `docs/src/RELEASE.md`, `docs/src/ROADMAP.md`, and
   `CONTRIBUTING.md` link the cycle and the checklist script.
-- Migration or compatibility: no version or tag changes; the 0.8.0 candidate
-  keeps its existing gates.
+- Migration or compatibility: the 0.8.0 release shipped; later cycles set their
+  own gates.
 - Security/trust: no new trust boundary; the scheduled jobs run with
   `contents: read`.
 - Performance: the PR benchmark gate is unchanged.
