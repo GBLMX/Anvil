@@ -9,5 +9,6 @@ pub use lsp::{
 };
 pub use settings::{
     LspSettings, ToolSource, find_tool_path, lsp_settings, lsp_settings_with_service,
+    server_initialization_options,
 };
 pub use worker::{LspCapabilities, LspCommand, LspConfig, LspEvent, LspWorker, file_uri};

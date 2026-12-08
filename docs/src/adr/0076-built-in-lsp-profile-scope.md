@@ -79,6 +79,9 @@ settings = {}
 
 - `extensions` and `command` are required; `args`, `root_markers`, `label`,
   `env`, and `settings` are optional.
+- The LSP client still supplies server-specific initialization options for the
+  resolved tool, such as TypeScript `tsserver` auto-detection; profiles do not
+  need to duplicate those options.
 - Only user `settings.toml` and `ANVIL_SETTINGS` may define profiles. Project
   settings and project language overlays must reject them.
 - `[lsp.commands]` remains the shorthand command override for an existing
