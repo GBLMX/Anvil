@@ -366,6 +366,10 @@ pub(crate) enum PendingCommand {
     DocumentSymbols,
     WorkspaceSymbols,
     Formatting,
+    ToggleInlayHints,
+    ToggleSemanticTokens,
+    ToggleDiagnostics,
+    ToggleCodeLens,
     ToggleComment,
     ChangeWord(WordMotion),
     ChangeLines,
@@ -415,6 +419,10 @@ impl PendingCommand {
             DocumentSymbols => Some(command::DOCUMENT_SYMBOLS),
             WorkspaceSymbols => Some(command::WORKSPACE_SYMBOLS),
             Formatting => Some(command::FORMAT),
+            ToggleInlayHints => Some(command::TOGGLE_INLAY_HINTS),
+            ToggleSemanticTokens => Some(command::TOGGLE_SEMANTIC_TOKENS),
+            ToggleDiagnostics => Some(command::TOGGLE_DIAGNOSTICS),
+            ToggleCodeLens => Some(command::TOGGLE_CODE_LENS),
             ToggleComment => Some(command::TOGGLE_COMMENT),
             ChangeWord(WordMotion::NextStart) => Some(command::CHANGE_WORD_NEXT),
             ChangeWord(WordMotion::End) => Some(command::CHANGE_WORD_END),
@@ -562,6 +570,10 @@ impl PendingCommand {
                 | Self::DocumentSymbols
                 | Self::WorkspaceSymbols
                 | Self::Formatting
+                | Self::ToggleInlayHints
+                | Self::ToggleSemanticTokens
+                | Self::ToggleDiagnostics
+                | Self::ToggleCodeLens
                 | Self::Hover
                 | Self::ToggleComment
                 | Self::ChangeWord(_)
@@ -606,6 +618,10 @@ impl PendingCommand {
             "lsp.document_symbols" => Self::DocumentSymbols,
             "lsp.workspace_symbols" => Self::WorkspaceSymbols,
             "lsp.format" => Self::Formatting,
+            "lsp.toggle_inlay_hints" => Self::ToggleInlayHints,
+            "lsp.toggle_semantic_tokens" => Self::ToggleSemanticTokens,
+            "lsp.toggle_diagnostics" => Self::ToggleDiagnostics,
+            "lsp.toggle_code_lens" => Self::ToggleCodeLens,
             "editor.toggle_comment" => Self::ToggleComment,
             "editor.change_word_next" => Self::ChangeWord(WordMotion::NextStart),
             "editor.change_word_end" => Self::ChangeWord(WordMotion::End),

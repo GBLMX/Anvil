@@ -239,6 +239,7 @@ fn restore_buffer(
         modified,
         missing: path.as_ref().is_some_and(|path| !path.is_file()),
         syntax: Default::default(),
+        presentation: PresentationToggles::default(),
     };
     let selections = if saved.selections.is_empty() {
         vec![(saved.cursor, saved.cursor)]

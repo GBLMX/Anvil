@@ -753,6 +753,7 @@ fn commit_states(model: &mut Model, prepared: HashMap<PathBuf, EditorState>) {
                     modified: true,
                     missing: false,
                     syntax: Default::default(),
+                    presentation: PresentationToggles::default(),
                 },
             );
             model.buffers.background.insert(path, id);

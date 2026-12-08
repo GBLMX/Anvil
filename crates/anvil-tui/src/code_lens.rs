@@ -2,6 +2,7 @@
 
 use super::Model;
 use crate::LspRequestKind;
+use crate::state::PresentationFeature;
 use anvil_session::ui::NotificationSeverity;
 
 pub(crate) const MAX_CODE_LENS: usize = 2048;
@@ -24,6 +25,9 @@ pub(crate) struct CodeLensState {
 
 impl Model {
     pub(crate) fn code_lens_items_for_line(&self, line: usize) -> Vec<(usize, &CodeLensItem)> {
+        if !self.presentation_enabled(PresentationFeature::CodeLens) {
+            return Vec::new();
+        }
         let Some(state) = &self.language.code_lens else {
             return Vec::new();
         };
@@ -59,6 +63,9 @@ impl Model {
         }
     }
     pub(crate) fn request_code_lens(&mut self) {
+        if !self.presentation_enabled(PresentationFeature::CodeLens) {
+            return;
+        }
         self.language
             .lsp_requests
             .cancel(|kind| kind == LspRequestKind::CodeLens);
@@ -80,6 +87,10 @@ impl Model {
         result: &serde_json::Value,
         revision: Option<u64>,
     ) {
+        if !self.presentation_enabled(PresentationFeature::CodeLens) {
+            self.language.code_lens = None;
+            return;
+        }
         let Some(items) = result.as_array() else {
             self.language.code_lens = None;
             self.status.text = "lsp: invalid code lens response".to_owned();

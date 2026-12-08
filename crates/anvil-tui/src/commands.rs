@@ -100,7 +100,13 @@ impl Model {
             self.substitute(false, rest);
             return;
         }
-        if anvil_control::capability_for_command(command).is_none() {
+        let local_toggle = command.split_whitespace().next().is_some_and(|name| {
+            matches!(
+                name,
+                "lsp-inlay-hints" | "lsp-semantic-tokens" | "lsp-diagnostics" | "lsp-code-lens"
+            )
+        });
+        if anvil_control::capability_for_command(command).is_none() && !local_toggle {
             self.status.text = format!("E: unknown command: {command}");
             self.file.dirty = true;
             return;
@@ -287,6 +293,22 @@ impl Model {
             ("tree-find", "") => self.start_tree_find(),
             ("lsp-stop", "") => self.queue_effect(Effect::LspStop),
             ("format", "") => self.queue_effect(Effect::LspFormat),
+            ("lsp-inlay-hints", "") => {
+                crate::presentation::PresentationActions(self)
+                    .toggle(crate::state::PresentationFeature::InlayHints);
+            }
+            ("lsp-semantic-tokens", "") => {
+                crate::presentation::PresentationActions(self)
+                    .toggle(crate::state::PresentationFeature::SemanticTokens);
+            }
+            ("lsp-diagnostics", "") => {
+                crate::presentation::PresentationActions(self)
+                    .toggle(crate::state::PresentationFeature::Diagnostics);
+            }
+            ("lsp-code-lens", "") => {
+                crate::presentation::PresentationActions(self)
+                    .toggle(crate::state::PresentationFeature::CodeLens);
+            }
             ("open-url", url) => {
                 if url.is_empty() {
                     self.status.text = "E: usage: :open-url <http(s)-url>".to_owned();

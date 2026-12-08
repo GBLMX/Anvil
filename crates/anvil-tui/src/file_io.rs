@@ -96,6 +96,7 @@ impl Model {
                     modified: false,
                     missing: false,
                     syntax: Default::default(),
+                    presentation: PresentationToggles::default(),
                 },
             );
             self.buffers.entries.push(View {

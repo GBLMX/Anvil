@@ -174,6 +174,26 @@ pub(super) fn execute_pending_command(
             let _ = model.take_count();
             model.queue_effect(Effect::LspFormat);
         }
+        PendingCommand::ToggleInlayHints => {
+            let _ = model.take_count();
+            crate::presentation::PresentationActions(model)
+                .toggle(crate::state::PresentationFeature::InlayHints);
+        }
+        PendingCommand::ToggleSemanticTokens => {
+            let _ = model.take_count();
+            crate::presentation::PresentationActions(model)
+                .toggle(crate::state::PresentationFeature::SemanticTokens);
+        }
+        PendingCommand::ToggleDiagnostics => {
+            let _ = model.take_count();
+            crate::presentation::PresentationActions(model)
+                .toggle(crate::state::PresentationFeature::Diagnostics);
+        }
+        PendingCommand::ToggleCodeLens => {
+            let _ = model.take_count();
+            crate::presentation::PresentationActions(model)
+                .toggle(crate::state::PresentationFeature::CodeLens);
+        }
         PendingCommand::ToggleComment => model.toggle_comment(),
         PendingCommand::ChangeWord(motion) => {
             let _ = model.take_count();

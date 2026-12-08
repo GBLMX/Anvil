@@ -11,6 +11,9 @@ post-`0.5.0` feature line.
 - LSP actions are gated by the active server's advertised capabilities;
   unavailable key, palette, and Ex actions report one status line instead of
   sending a request.
+- Buffer-local LSP presentation toggles for inlay hints, semantic tokens,
+  diagnostics display, and code lens; state is session-only and shared by split
+  views.
 
 
 ## [0.8.0] - 2026-12-08

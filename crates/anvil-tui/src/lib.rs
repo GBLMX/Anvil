@@ -61,6 +61,7 @@ mod mouse;
 mod overlay_stack;
 mod overlays;
 mod pipe_locations;
+mod presentation;
 #[cfg(unix)]
 pub mod pty_terminal;
 mod recents;

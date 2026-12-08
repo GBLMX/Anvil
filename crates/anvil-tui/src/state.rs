@@ -34,6 +34,33 @@ impl ViewId {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum PresentationFeature {
+    InlayHints,
+    SemanticTokens,
+    Diagnostics,
+    CodeLens,
+}
+
+impl PresentationFeature {
+    pub(crate) fn label(self) -> &'static str {
+        match self {
+            Self::InlayHints => "inlay hints",
+            Self::SemanticTokens => "semantic tokens",
+            Self::Diagnostics => "diagnostics display",
+            Self::CodeLens => "code lens",
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct PresentationToggles {
+    pub(crate) inlay_hints: Option<bool>,
+    pub(crate) semantic_tokens: Option<bool>,
+    pub(crate) diagnostics: Option<bool>,
+    pub(crate) code_lens: Option<bool>,
+}
+
 #[derive(Clone)]
 pub(crate) struct Document {
     pub(crate) id: DocumentId,
@@ -42,6 +69,7 @@ pub(crate) struct Document {
     pub(crate) modified: bool,
     pub(crate) missing: bool,
     pub(crate) syntax: anvil_syntax::SyntaxCache,
+    pub(crate) presentation: PresentationToggles,
 }
 
 #[derive(Clone)]
@@ -1318,6 +1346,7 @@ impl Default for BufferState {
                     modified: false,
                     missing: false,
                     syntax: Default::default(),
+                    presentation: PresentationToggles::default(),
                 },
             )]),
             entries: Vec::new(),

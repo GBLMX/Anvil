@@ -97,6 +97,11 @@ impl Model {
             modified: self.file.modified,
             missing: self.file.missing,
             syntax: self.syntax_cache.highlights.borrow().active_cache(),
+            presentation: self
+                .buffers
+                .document(self.buffers.active_id)
+                .map(|document| document.presentation)
+                .unwrap_or_default(),
         }
     }
 
@@ -553,6 +558,7 @@ impl Model {
                 modified: false,
                 missing: false,
                 syntax: Default::default(),
+                presentation: PresentationToggles::default(),
             },
         );
         self.buffers.entries.push(View {
@@ -748,6 +754,7 @@ impl Model {
                 modified: false,
                 missing: false,
                 syntax: Default::default(),
+                presentation: PresentationToggles::default(),
             },
         );
         self.buffers.active_id = id;
@@ -859,6 +866,7 @@ impl Model {
                 modified: false,
                 missing: false,
                 syntax: Default::default(),
+                presentation: PresentationToggles::default(),
             },
         );
         self.buffers.entries.push(View {

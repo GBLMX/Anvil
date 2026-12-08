@@ -869,6 +869,9 @@ impl Model {
     }
 
     pub(crate) fn diagnostic_lines(&self) -> Vec<usize> {
+        if !self.presentation_enabled(PresentationFeature::Diagnostics) {
+            return Vec::new();
+        }
         let Some(path) = &self.session.path else {
             return Vec::new();
         };
@@ -886,6 +889,9 @@ impl Model {
     }
 
     pub(crate) fn inline_diagnostic(&self, line_number: usize) -> Option<(String, u32)> {
+        if !self.presentation_enabled(PresentationFeature::Diagnostics) {
+            return None;
+        }
         let path = self.session.path.as_ref()?;
         let diagnostic = self
             .language
@@ -917,6 +923,9 @@ impl Model {
         line_start: usize,
         line_end: usize,
     ) -> Vec<(usize, usize)> {
+        if !self.presentation_enabled(PresentationFeature::Diagnostics) {
+            return Vec::new();
+        }
         let Some(path) = &self.session.path else {
             return Vec::new();
         };

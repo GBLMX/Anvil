@@ -95,6 +95,10 @@ pub const CODE_ACTION: CommandId = CommandId::new("lsp.code_action");
 pub const DOCUMENT_SYMBOLS: CommandId = CommandId::new("lsp.document_symbols");
 pub const WORKSPACE_SYMBOLS: CommandId = CommandId::new("lsp.workspace_symbols");
 pub const FORMAT: CommandId = CommandId::new("lsp.format");
+pub const TOGGLE_INLAY_HINTS: CommandId = CommandId::new("lsp.toggle_inlay_hints");
+pub const TOGGLE_SEMANTIC_TOKENS: CommandId = CommandId::new("lsp.toggle_semantic_tokens");
+pub const TOGGLE_DIAGNOSTICS: CommandId = CommandId::new("lsp.toggle_diagnostics");
+pub const TOGGLE_CODE_LENS: CommandId = CommandId::new("lsp.toggle_code_lens");
 pub const CHANGE_BACK: CommandId = CommandId::new("navigation.change_back");
 pub const CHANGE_FORWARD: CommandId = CommandId::new("navigation.change_forward");
 pub const CHANGE_WORD_NEXT: CommandId = CommandId::new("editor.change_word_next");
@@ -178,6 +182,10 @@ pub const COMMANDS: &[CommandSpec] = &[
     spec(DOCUMENT_SYMBOLS, PENDING),
     spec(WORKSPACE_SYMBOLS, PENDING),
     spec(FORMAT, PENDING),
+    spec(TOGGLE_INLAY_HINTS, PENDING),
+    spec(TOGGLE_SEMANTIC_TOKENS, PENDING),
+    spec(TOGGLE_DIAGNOSTICS, PENDING),
+    spec(TOGGLE_CODE_LENS, PENDING),
     spec(CHANGE_BACK, PENDING),
     spec(CHANGE_FORWARD, PENDING),
     spec(CHANGE_WORD_NEXT, PENDING),

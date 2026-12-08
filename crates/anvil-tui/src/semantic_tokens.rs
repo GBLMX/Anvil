@@ -6,6 +6,9 @@ use anvil_lsp_client::file_uri;
 
 impl Model {
     pub(crate) fn request_semantic_tokens(&mut self) {
+        if !self.presentation_enabled(PresentationFeature::SemanticTokens) {
+            return;
+        }
         if self.language.semantic_tokens.legend.is_empty() {
             return;
         }
@@ -29,6 +32,11 @@ impl Model {
     }
 
     pub(crate) fn apply_semantic_tokens_response(&mut self, result: &serde_json::Value) {
+        if !self.presentation_enabled(PresentationFeature::SemanticTokens) {
+            self.language.semantic_tokens.tokens.clear();
+            self.language.semantic_tokens.revision = None;
+            return;
+        }
         let Some(data) = result.get("data").and_then(serde_json::Value::as_array) else {
             self.language.semantic_tokens.tokens.clear();
             self.language.semantic_tokens.revision = None;
@@ -100,6 +108,9 @@ impl Model {
         line_start: usize,
         line_end: usize,
     ) -> Vec<(usize, usize, Style)> {
+        if !self.presentation_enabled(PresentationFeature::SemanticTokens) {
+            return Vec::new();
+        }
         if self.language.semantic_tokens.revision != Some(self.session.editor.revision()) {
             return Vec::new();
         }

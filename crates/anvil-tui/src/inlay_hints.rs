@@ -6,7 +6,7 @@ use anvil_lsp_client::file_uri;
 
 impl Model {
     pub(crate) fn poll_inlay_hints(&mut self, height: u16) {
-        if !self.config.settings.lsp.inlay_hints {
+        if !self.presentation_enabled(PresentationFeature::InlayHints) {
             self.language.inlay_hints.hints.clear();
             self.language.inlay_hints.pending = None;
             self.language.inlay_hints.checked = None;
@@ -66,6 +66,12 @@ impl Model {
     }
 
     pub(crate) fn apply_inlay_hints_response(&mut self, id: u64, result: &serde_json::Value) {
+        if !self.presentation_enabled(PresentationFeature::InlayHints) {
+            self.language.inlay_hints.pending = None;
+            self.language.inlay_hints.hints.clear();
+            self.language.inlay_hints.checked = None;
+            return;
+        }
         if self
             .language
             .inlay_hints
@@ -129,6 +135,9 @@ impl Model {
         visible_end: usize,
         spans: &mut Vec<Span<'_>>,
     ) {
+        if !self.presentation_enabled(PresentationFeature::InlayHints) {
+            return;
+        }
         let mut hints = self
             .language
             .inlay_hints
@@ -143,6 +152,25 @@ impl Model {
                 continue;
             }
             insert_virtual_span(spans, offset - visible_start, hint.label.clone());
+        }
+    }
+
+    pub(crate) fn presentation_toggles(&self) -> PresentationToggles {
+        self.buffers
+            .document(self.buffers.active_id)
+            .map(|document| document.presentation)
+            .unwrap_or_default()
+    }
+
+    pub(crate) fn presentation_enabled(&self, feature: PresentationFeature) -> bool {
+        let toggles = self.presentation_toggles();
+        match feature {
+            PresentationFeature::InlayHints => toggles
+                .inlay_hints
+                .unwrap_or(self.config.settings.lsp.inlay_hints),
+            PresentationFeature::SemanticTokens => toggles.semantic_tokens.unwrap_or(true),
+            PresentationFeature::Diagnostics => toggles.diagnostics.unwrap_or(true),
+            PresentationFeature::CodeLens => toggles.code_lens.unwrap_or(true),
         }
     }
 }
