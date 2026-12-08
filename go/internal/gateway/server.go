@@ -57,26 +57,27 @@ const (
 
 // Config is the minimum per-session gateway configuration.
 type Config struct {
-	SocketPath       string
-	Workspace        string
-	PluginID         string
-	Role             string
-	TokenSHA256      [32]byte
-	LSPTokenSHA256   [32]byte
-	Permissions      []string
-	ExecRunner       string
-	NoSandboxLSP     bool
-	ExecTimeout      time.Duration
-	FrameReadTimeout time.Duration
-	HandshakeTimeout time.Duration
-	MaxOutput        int
-	Fetcher          *fetch.Client
-	PackageFetcher   *fetch.Client
-	Store            *pkg.Store
-	TrustStorePath   string
-	DownloadWorkers  int
-	DownloadQueue    int
-	CgroupRoot       string
+	SocketPath        string
+	Workspace         string
+	PluginID          string
+	Role              string
+	TokenSHA256       [32]byte
+	WorkerTokenSHA256 [32]byte
+	LSPTokenSHA256    [32]byte
+	Permissions       []string
+	ExecRunner        string
+	NoSandboxLSP      bool
+	ExecTimeout       time.Duration
+	FrameReadTimeout  time.Duration
+	HandshakeTimeout  time.Duration
+	MaxOutput         int
+	Fetcher           *fetch.Client
+	PackageFetcher    *fetch.Client
+	Store             *pkg.Store
+	TrustStorePath    string
+	DownloadWorkers   int
+	DownloadQueue     int
+	CgroupRoot        string
 }
 
 type pluginGrant struct {
@@ -115,6 +116,13 @@ func Listen(cfg Config) (*Server, error) {
 	}
 	if cfg.Role != "editor" && cfg.Role != "installer" {
 		return nil, errors.New("gateway role must be editor or installer")
+	}
+	if cfg.WorkerTokenSHA256 != [32]byte{} && cfg.WorkerTokenSHA256 == cfg.TokenSHA256 {
+		return nil, errors.New("worker token must differ from editor token")
+	}
+	if cfg.LSPTokenSHA256 != [32]byte{} &&
+		(cfg.LSPTokenSHA256 == cfg.TokenSHA256 || cfg.LSPTokenSHA256 == cfg.WorkerTokenSHA256) {
+		return nil, errors.New("LSP control token must differ from editor and worker tokens")
 	}
 	if cfg.Store != nil {
 		if _, err := cfg.Store.DisablePersistedRevoked(); err != nil {
@@ -280,22 +288,23 @@ type rpcError struct {
 }
 
 type connectionState struct {
-	mu             sync.Mutex
-	handshaken     bool
-	handshakeTimer *time.Timer
-	isEditor       bool
-	lspAuthorized  bool
-	pluginID       string
-	sessionID      string
-	permissions    []string
-	writesMu       sync.Mutex
-	writes         map[string]*pendingWrite
-	conn           net.Conn
-	writeMu        *sync.Mutex
-	lspMu          sync.Mutex
-	lsp            *lsp.Manager
-	watchMu        sync.Mutex
-	watch          *fswatch.Watcher
+	mu               sync.Mutex
+	handshaken       bool
+	handshakeTimer   *time.Timer
+	isEditor         bool
+	lspAuthorized    bool
+	workerAuthorized bool
+	pluginID         string
+	sessionID        string
+	permissions      []string
+	writesMu         sync.Mutex
+	writes           map[string]*pendingWrite
+	conn             net.Conn
+	writeMu          *sync.Mutex
+	lspMu            sync.Mutex
+	lsp              *lsp.Manager
+	watchMu          sync.Mutex
+	watch            *fswatch.Watcher
 }
 
 func (state *connectionState) stopLSP() {

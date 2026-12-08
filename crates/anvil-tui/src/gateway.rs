@@ -18,8 +18,9 @@ use sha2::{Digest, Sha256};
 pub struct GatewaySession {
     child: Child,
     socket: Option<PathBuf>,
+    worker_token: [u8; 32],
     lsp_token: [u8; 32],
-    initial_lsp: Option<GatewayClient>,
+    initial_worker: Option<GatewayClient>,
     stopped: bool,
 }
 
@@ -37,8 +38,10 @@ impl GatewaySession {
         }
         let binary = gateway_binary();
         let token = random_token()?;
+        let worker_token = random_token()?;
         let lsp_token = random_token()?;
         let hash = hex(&Sha256::digest(token));
+        let worker_hash = hex(&Sha256::digest(worker_token));
         let lsp_hash = hex(&Sha256::digest(lsp_token));
         let socket = socket_path()?;
         let socket_arg = socket.to_string_lossy().into_owned();
@@ -57,8 +60,11 @@ impl GatewaySession {
             .arg("anvil-tui")
             .arg("-token-sha256")
             .arg(&hash)
+            // -lsp-token-sha256 remains the file-worker token for
+            // compatibility; LSP workers use the restricted control token.
             .arg("-lsp-token-sha256")
-            .arg(&lsp_hash)
+            .arg(&worker_hash)
+            .env("ANVIL_LSP_CONTROL_TOKEN_SHA256", &lsp_hash)
             .arg("-allow-read")
             .arg("-allow-write")
             .arg("-no-sandbox-lsp")
@@ -74,14 +80,15 @@ impl GatewaySession {
         let mut session = Self {
             child,
             socket: Some(socket),
+            worker_token,
             lsp_token,
-            initial_lsp: None,
+            initial_worker: None,
             stopped: false,
         };
         let result = (|| {
             let client = session.connect(&token)?;
-            let lsp_client = session.connect(&lsp_token)?;
-            session.initial_lsp = Some(lsp_client);
+            let worker_client = session.connect(&worker_token)?;
+            session.initial_worker = Some(worker_client);
             Ok(client)
         })();
         match result {
@@ -146,8 +153,9 @@ impl GatewaySession {
         let mut session = Self {
             child,
             socket: Some(socket),
+            worker_token: [0; 32],
             lsp_token: [0; 32],
-            initial_lsp: None,
+            initial_worker: None,
             stopped: false,
         };
         let client = match session.connect(&token) {
@@ -160,13 +168,28 @@ impl GatewaySession {
         Ok((session, client))
     }
 
-    /// Open a fresh authenticated LSP connection.
-    pub fn connect_lsp(&mut self) -> Result<GatewayClient, String> {
-        if let Some(client) = self.initial_lsp.take() {
+    /// Open a fresh authenticated file-worker connection.
+    pub fn connect_worker(&mut self) -> Result<GatewayClient, String> {
+        if let Some(client) = self.initial_worker.take() {
             return Ok(client);
         }
-        let token = self.lsp_token;
+        let token = self.worker_token;
         self.connect(&token)
+    }
+
+    /// Open a fresh authenticated LSP connection.
+    pub fn connect_lsp(&mut self) -> Result<GatewayClient, String> {
+        let control = self.lsp_token;
+        match self.connect(&control) {
+            Ok(client) => Ok(client),
+            Err(control_error) => {
+                // Older gateways only know the worker token. A new gateway
+                // rejects lsp.start for that token when a control token is
+                // configured, so this fallback cannot elevate.
+                let worker = self.worker_token;
+                self.connect(&worker).map_err(|_| control_error)
+            }
+        }
     }
 
     fn connect(&mut self, token: &[u8; 32]) -> Result<GatewayClient, String> {
@@ -386,8 +409,9 @@ mod tests {
             GatewaySession {
                 child,
                 socket: Some(socket.clone()),
+                worker_token: [0; 32],
                 lsp_token: [0; 32],
-                initial_lsp: None,
+                initial_worker: None,
                 stopped: false,
             },
             socket,

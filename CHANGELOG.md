@@ -15,12 +15,22 @@ post-`0.5.0` feature line.
   diagnostics display, and code lens; state is session-only and shared by split
   views.
 
+### Changed
+- `anvil-gateway` accepts `-lsp-control-token-sha256` or
+  `ANVIL_LSP_CONTROL_TOKEN_SHA256`; the legacy `-lsp-token-sha256` flag now
+  carries the file-worker token.
+
 ### Fixed
 - The gateway keeps authenticated connections alive across idle periods, so
   the first `:w`, `:wq`, or close-confirmation save after a pause no longer
   fails with a broken pipe; a failed save during close confirmation is now
   shown instead of hidden behind the prompt. Pre-handshake connections still
   time out, and a frame that starts but stalls is still dropped.
+
+### Security
+- Gateway file workers now use a dedicated worker token; LSP control tokens
+  carry only `lsp.*` and no longer inherit the file, watch, fetch, or exec
+  permissions.
 
 
 ## [0.8.0] - 2026-12-08

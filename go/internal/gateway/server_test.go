@@ -896,6 +896,55 @@ func TestLSPTokenCanReconnect(t *testing.T) {
 	}
 }
 
+func TestLSPTokenCannotUseEditorCapabilities(t *testing.T) {
+	workspace := t.TempDir()
+	if err := os.WriteFile(filepath.Join(workspace, "file.txt"), []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	lspToken := "fedcba9876543210fedcba9876543210"
+	lspHash := sha256.Sum256([]byte(lspToken))
+	_, socket := startGatewayWithConfig(t, Config{
+		Workspace:      workspace,
+		LSPTokenSHA256: lspHash,
+		Permissions:    []string{"fs.read:**", "fs.write:**", "sys.exec"},
+		ExecRunner:     "/bin/true",
+		NoSandboxLSP:   true,
+	})
+	conn := dialGateway(t, socket)
+	response := sendRequest(t, conn, "hello-lsp", "session.hello", helloRequestParams(lspToken))
+	if response.Error != nil {
+		t.Fatalf("handshake error: %+v", response.Error)
+	}
+	result, ok := response.Result.(map[string]any)
+	if !ok {
+		t.Fatalf("result = %#v", response.Result)
+	}
+	permissions, ok := result["permissions"].([]any)
+	if !ok || len(permissions) != 0 {
+		t.Fatalf("lsp permissions = %#v", result["permissions"])
+	}
+
+	for _, test := range []struct {
+		method string
+		params any
+	}{
+		{"sys.read_file", map[string]any{"path": "file.txt"}},
+		{"sys.read_dir", map[string]any{"path": "."}},
+		{"sys.write_file", map[string]any{"path": "file.txt", "offset": 0, "data": "eA==", "eof": true}},
+		{"sys.exec", map[string]any{"tool": "/usr/bin/rg", "args": []string{}}},
+	} {
+		response := sendRequest(t, conn, test.method, test.method, test.params)
+		if response.Error == nil || response.Error.Code != -32002 {
+			t.Fatalf("%s error = %+v, want policy denied", test.method, response.Error)
+		}
+	}
+
+	response = sendRequest(t, conn, "lsp-start", "lsp.start", map[string]any{})
+	if response.Error == nil || response.Error.Code != -32602 {
+		t.Fatalf("lsp.start error = %+v, want invalid params", response.Error)
+	}
+}
+
 func TestListenSweepsPersistedRevocations(t *testing.T) {
 	store, err := pkg.NewStore(t.TempDir())
 	if err != nil {
@@ -1069,5 +1118,71 @@ func TestServerCloseUnblocksIdleConnection(t *testing.T) {
 	}
 	if netErr, ok := err.(net.Error); ok && netErr.Timeout() {
 		t.Fatalf("server close did not unblock idle connection: %v", err)
+	}
+}
+
+func TestWorkerTokenKeepsFileCapabilities(t *testing.T) {
+	workspace := t.TempDir()
+	if err := os.WriteFile(filepath.Join(workspace, "file.txt"), []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	workerToken := "fedcba9876543210fedcba9876543210"
+	workerHash := sha256.Sum256([]byte(workerToken))
+	lspHash := sha256.Sum256([]byte("abcdef0123456789abcdef0123456789"))
+	_, socket := startGatewayWithConfig(t, Config{
+		Workspace:         workspace,
+		WorkerTokenSHA256: workerHash,
+		LSPTokenSHA256:    lspHash,
+		Permissions:       []string{"fs.read:**"},
+		NoSandboxLSP:      true,
+	})
+	conn := dialGateway(t, socket)
+	response := sendRequest(t, conn, "hello-worker", "session.hello", helloRequestParams(workerToken))
+	if response.Error != nil {
+		t.Fatalf("handshake error: %+v", response.Error)
+	}
+	result, ok := response.Result.(map[string]any)
+	if !ok {
+		t.Fatalf("result = %#v", response.Result)
+	}
+	permissions, ok := result["permissions"].([]any)
+	if !ok || len(permissions) != 1 || permissions[0] != "fs.read:**" {
+		t.Fatalf("worker permissions = %#v", result["permissions"])
+	}
+	response = sendRequest(t, conn, "read-worker", "sys.read_file", map[string]any{"path": "file.txt"})
+	if response.Error != nil {
+		t.Fatalf("worker read error: %+v", response.Error)
+	}
+	response = sendRequest(t, conn, "lsp-worker", "lsp.start", map[string]any{})
+	if response.Error == nil || response.Error.Code != -32002 {
+		t.Fatalf("worker lsp.start error = %+v, want policy denied", response.Error)
+	}
+}
+
+func TestListenRejectsDuplicateTokenHashes(t *testing.T) {
+	mainHash := sha256.Sum256([]byte("fedcba9876543210fedcba9876543210"))
+	workerHash := sha256.Sum256([]byte("0123456789abcdef0123456789abcdef"))
+	for _, test := range []struct {
+		name   string
+		worker [32]byte
+		lsp    [32]byte
+	}{
+		{"worker-editor", mainHash, [32]byte{}},
+		{"lsp-editor", [32]byte{}, mainHash},
+		{"lsp-worker", workerHash, workerHash},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			_, err := Listen(Config{
+				SocketPath:        filepath.Join(t.TempDir(), "gateway.sock"),
+				Workspace:         t.TempDir(),
+				PluginID:          "test-plugin",
+				TokenSHA256:       mainHash,
+				WorkerTokenSHA256: test.worker,
+				LSPTokenSHA256:    test.lsp,
+			})
+			if err == nil {
+				t.Fatal("duplicate token hashes accepted")
+			}
+		})
 	}
 }

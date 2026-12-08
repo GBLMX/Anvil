@@ -28,7 +28,8 @@ func main() {
 	allowWrite := flag.Bool("allow-write", false, "grant sys.write_file")
 	pluginID := flag.String("plugin-id", "plugin", "registered plugin id")
 	tokenHash := flag.String("token-sha256", "", "hex SHA-256 of the 32-byte plugin token")
-	lspTokenHash := flag.String("lsp-token-sha256", "", "hex SHA-256 of the LSP worker token")
+	workerTokenHash := flag.String("lsp-token-sha256", "", "hex SHA-256 of the file-worker token (legacy LSP flag)")
+	lspControlTokenHash := flag.String("lsp-control-token-sha256", "", "hex SHA-256 of the restricted LSP control token (or set ANVIL_LSP_CONTROL_TOKEN_SHA256)")
 	permissions := flag.String("permissions", "", "comma-separated granted permissions")
 	execRunner := flag.String("exec-runner", "", "absolute anvil-exec-runner path")
 	allowExec := flag.Bool("allow-exec", false, "grant sys.exec")
@@ -110,11 +111,24 @@ func main() {
 		fmt.Fprintln(os.Stderr, "anvil-gateway: -token-sha256 must be 64 hex characters")
 		os.Exit(2)
 	}
-	var lspHash [32]byte
-	if *lspTokenHash != "" {
-		decoded, err := hex.DecodeString(*lspTokenHash)
+	var workerHash [32]byte
+	if *workerTokenHash != "" {
+		decoded, err := hex.DecodeString(*workerTokenHash)
 		if err != nil || len(decoded) != 32 {
 			fmt.Fprintln(os.Stderr, "anvil-gateway: -lsp-token-sha256 must be 64 hex characters")
+			os.Exit(2)
+		}
+		copy(workerHash[:], decoded)
+	}
+	controlToken := *lspControlTokenHash
+	if controlToken == "" {
+		controlToken = os.Getenv("ANVIL_LSP_CONTROL_TOKEN_SHA256")
+	}
+	var lspHash [32]byte
+	if controlToken != "" {
+		decoded, err := hex.DecodeString(controlToken)
+		if err != nil || len(decoded) != 32 {
+			fmt.Fprintln(os.Stderr, "anvil-gateway: LSP control token must be 64 hex characters")
 			os.Exit(2)
 		}
 		copy(lspHash[:], decoded)
@@ -183,24 +197,25 @@ func main() {
 		}
 	}
 	server, err := gateway.Listen(gateway.Config{
-		SocketPath:      *socket,
-		Workspace:       workspacePath,
-		PluginID:        *pluginID,
-		Role:            *role,
-		TokenSHA256:     [32]byte(hash),
-		LSPTokenSHA256:  lspHash,
-		Permissions:     granted,
-		ExecRunner:      runnerPath,
-		NoSandboxLSP:    *noSandboxLSP,
-		ExecTimeout:     *execTimeout,
-		MaxOutput:       *maxOutput,
-		Fetcher:         fetcher,
-		CgroupRoot:      *cgroupRoot,
-		PackageFetcher:  packageFetcher,
-		Store:           store,
-		TrustStorePath:  *pluginTrustStore,
-		DownloadWorkers: *downloadWorkers,
-		DownloadQueue:   *downloadQueue,
+		SocketPath:        *socket,
+		Workspace:         workspacePath,
+		PluginID:          *pluginID,
+		Role:              *role,
+		TokenSHA256:       [32]byte(hash),
+		WorkerTokenSHA256: workerHash,
+		LSPTokenSHA256:    lspHash,
+		Permissions:       granted,
+		ExecRunner:        runnerPath,
+		NoSandboxLSP:      *noSandboxLSP,
+		ExecTimeout:       *execTimeout,
+		MaxOutput:         *maxOutput,
+		Fetcher:           fetcher,
+		CgroupRoot:        *cgroupRoot,
+		PackageFetcher:    packageFetcher,
+		Store:             store,
+		TrustStorePath:    *pluginTrustStore,
+		DownloadWorkers:   *downloadWorkers,
+		DownloadQueue:     *downloadQueue,
 	})
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "anvil-gateway: %v\n", err)

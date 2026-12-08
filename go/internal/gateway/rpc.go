@@ -234,11 +234,17 @@ func (s *Server) hello(req request, state *connectionState) (any, *rpcError) {
 		s.tokenUsed = true
 		state.isEditor = s.cfg.Role == "editor"
 		s.tokenMu.Unlock()
+	} else if s.cfg.WorkerTokenSHA256 != [32]byte{} && subtle.ConstantTimeCompare(hash[:], s.cfg.WorkerTokenSHA256[:]) == 1 {
+		// The worker token backs the file worker: directory reads, watches,
+		// writes, and allowlisted exec. It may be reused after reconnect.
+		state.workerAuthorized = true
+		s.tokenMu.Unlock()
 	} else if s.cfg.LSPTokenSHA256 != [32]byte{} && subtle.ConstantTimeCompare(hash[:], s.cfg.LSPTokenSHA256[:]) == 1 {
-		// The LSP token is session-bound and may be reused after a worker crash
-		// so the editor can reconnect and restart rust-analyzer. It is the only
-		// non-editor token allowed to start an unsandboxed LSP process.
+		// The LSP control token is session-bound and reusable after a worker
+		// reconnect. It authorizes LSP control only; file workers use the
+		// separate worker token.
 		state.lspAuthorized = true
+		state.permissions = []string{}
 		s.tokenMu.Unlock()
 	} else {
 		s.tokenMu.Unlock()
@@ -301,6 +307,8 @@ func (s *Server) registerPlugin(req request, state *connectionState) (any, *rpcE
 	var hash [32]byte
 	copy(hash[:], decoded)
 	if subtle.ConstantTimeCompare(hash[:], s.cfg.TokenSHA256[:]) == 1 ||
+		(s.cfg.WorkerTokenSHA256 != [32]byte{} &&
+			subtle.ConstantTimeCompare(hash[:], s.cfg.WorkerTokenSHA256[:]) == 1) ||
 		(s.cfg.LSPTokenSHA256 != [32]byte{} &&
 			subtle.ConstantTimeCompare(hash[:], s.cfg.LSPTokenSHA256[:]) == 1) {
 		return nil, &rpcError{Code: -32002, Message: "reserved token hash"}

@@ -98,7 +98,7 @@ impl Model {
             let Some(session) = self.workspace.gateway_session.as_mut() else {
                 return false;
             };
-            let Ok(client) = session.connect_lsp() else {
+            let Ok(client) = session.connect_worker() else {
                 return false;
             };
             let worker = FileWorker::start_with_services(
@@ -140,7 +140,7 @@ impl Model {
                 .workspace
                 .root_gateways
                 .get_mut(&root)
-                .and_then(|(session, _)| session.connect_lsp().ok())
+                .and_then(|(session, _)| session.connect_worker().ok())
                 .map(|client| {
                     FileWorker::start_with_services(
                         client,

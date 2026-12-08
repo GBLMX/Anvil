@@ -55,8 +55,13 @@ type lspSendParams struct {
 func (s *Server) lspStart(ctx context.Context, req request, state *connectionState) (any, *rpcError) {
 	state.mu.Lock()
 	handshaken := state.handshaken
-	authorized := handshaken && (state.isEditor || state.lspAuthorized)
+	lspAuthorized := state.lspAuthorized
+	workerAuthorized := state.workerAuthorized
 	state.mu.Unlock()
+	// A gateway without a dedicated LSP control token runs in legacy
+	// single-token mode; let its worker token start LSP.
+	legacyWorker := workerAuthorized && s.cfg.LSPTokenSHA256 == [32]byte{}
+	authorized := handshaken && (state.isEditor || lspAuthorized || legacyWorker)
 	if !handshaken {
 		return nil, &rpcError{Code: -32003, Message: "session required"}
 	}
@@ -64,8 +69,12 @@ func (s *Server) lspStart(ctx context.Context, req request, state *connectionSta
 		return nil, &rpcError{Code: -32002, Message: "policy denied"}
 	}
 	if !s.cfg.NoSandboxLSP {
-		if rpcErr := s.permissionError(state, "sys.exec"); rpcErr != nil {
-			return nil, rpcErr
+		// LSP tokens carry only LSP control authority; the runner still
+		// validates the executable and applies the sandbox.
+		if !lspAuthorized {
+			if rpcErr := s.permissionError(state, "sys.exec"); rpcErr != nil {
+				return nil, rpcErr
+			}
 		}
 		if s.cfg.ExecRunner == "" {
 			return nil, &rpcError{Code: -32008, Message: "exec runner unavailable"}

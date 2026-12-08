@@ -122,3 +122,46 @@ func TestLSPStartSandboxStillRequiresSysExec(t *testing.T) {
 		t.Fatalf("sandboxed LSP start error = %+v, want policy denied", rpcErr)
 	}
 }
+
+func TestLSPTokenStartsSandboxedLSPWithoutSysExec(t *testing.T) {
+	server := &Server{cfg: Config{
+		NoSandboxLSP: false,
+		ExecRunner:   "/bin/true",
+	}}
+	state := &connectionState{handshaken: true, lspAuthorized: true}
+	_, rpcErr := server.lspStart(context.Background(), request{
+		Params: json.RawMessage(`{}`),
+	}, state)
+	if rpcErr == nil || rpcErr.Code != -32602 {
+		t.Fatalf("sandboxed LSP token error = %+v, want invalid params", rpcErr)
+	}
+}
+
+func TestWorkerTokenCannotStartLSPWhenControlTokenConfigured(t *testing.T) {
+	server := &Server{cfg: Config{
+		NoSandboxLSP:   true,
+		LSPTokenSHA256: [32]byte{1},
+	}}
+	state := &connectionState{
+		handshaken:       true,
+		workerAuthorized: true,
+		permissions:      []string{"sys.exec"},
+	}
+	_, rpcErr := server.lspStart(context.Background(), request{
+		Params: json.RawMessage(`{}`),
+	}, state)
+	if rpcErr == nil || rpcErr.Code != -32002 {
+		t.Fatalf("worker LSP start error = %+v, want policy denied", rpcErr)
+	}
+}
+
+func TestLegacyWorkerTokenCanStartLSP(t *testing.T) {
+	server := &Server{cfg: Config{NoSandboxLSP: true}}
+	state := &connectionState{handshaken: true, workerAuthorized: true}
+	_, rpcErr := server.lspStart(context.Background(), request{
+		Params: json.RawMessage(`{}`),
+	}, state)
+	if rpcErr == nil || rpcErr.Code != -32602 {
+		t.Fatalf("legacy worker LSP start error = %+v, want invalid params", rpcErr)
+	}
+}
