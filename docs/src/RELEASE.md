@@ -22,7 +22,8 @@ gates hold:
 - production plugin/checksum signing custody is authorized;
 - GitHub build provenance is verified for the release inputs;
 - `scripts/check-frozen-version.sh` passes for the workspace version;
-- candidate work stays under `[Unreleased]` in `CHANGELOG.md`;
+- the `0.8.0` section in `CHANGELOG.md` records this candidate; new work goes
+  under `[Unreleased]`;
 - the plugin API, gateway protocol, plugin index schema, and settings schema
   remain internal contracts;
 - the release gates and checklist in this document pass for the candidate.

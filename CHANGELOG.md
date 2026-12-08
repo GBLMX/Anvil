@@ -7,6 +7,8 @@ post-`0.5.0` feature line.
 
 
 ## [Unreleased]
+
+## [0.8.0] - 2026-12-08
 ### Added
 - Official release packages now publish `share/anvil/packages/official.keys.json`
   and a `.sig.key` sidecar per package. The gateway trusts the key set, selects

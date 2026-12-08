@@ -10,8 +10,8 @@ The workspace version is **0.8.0**.
 
 - Do not create a public release tag or publish until production signing
   custody and GitHub provenance are authorized.
-- Keep candidate work under `[Unreleased]`; the `0.7.0` changelog section
-  remains the previous candidate record.
+- The `0.8.0` changelog section records this candidate; post-candidate work
+  goes under `[Unreleased]`.
 - Follow [the release process](RELEASE.md) for the remaining release gates.
 - `scripts/check-frozen-version.sh` fails CI on an accidental release-version
   mismatch.
