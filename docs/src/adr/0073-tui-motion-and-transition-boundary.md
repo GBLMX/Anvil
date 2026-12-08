@@ -1,6 +1,6 @@
 # ADR-0073: TUI Motion and Transition Boundary
 
-- Status: Accepted; overlay and alert enter fades implemented
+- Status: Accepted; overlay and alert enter fades implemented; TachyonFX deferred
 - Version: 1.0.0
 - Date: 2026-11-23
 - Related: [ADR-0016](0016-render-style-layers.md),

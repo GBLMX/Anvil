@@ -2,6 +2,7 @@
 
 - Status: Superseded by ADR-0009 for backend selection; benchmark method remains
 - Date: 2026-10-30
+- Superseded by: [ADR-0009](0009-text-model-snapshot-gate.md) for backend selection
 
 ## Context
 

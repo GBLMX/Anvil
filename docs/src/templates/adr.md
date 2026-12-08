@@ -3,6 +3,8 @@
 - Status: Proposed
 - Version: 1.0.0
 - Date: YYYY-MM-DD
+- Owner: @your-handle
+- Review after: YYYY-MM-DD
 - Related:
 - Supersedes:
 - Superseded by:

@@ -1,6 +1,6 @@
 # ADR-0036: Typst Language Provider
 
-- Status: Accepted for implementation
+- Status: Accepted; implemented 2026-11-13
 - Date: 2026-11-13
 - Related: [ADR-0032](0032-language-tooling-service.md),
   [ADR-0033](0033-latex-language-provider.md)

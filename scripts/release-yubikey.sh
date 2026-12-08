@@ -4,6 +4,10 @@ set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 plugin_slot="${ANVIL_PLUGIN_PIV_SLOT:-9c}"
 checksum_slot="${ANVIL_CHECKSUM_PIV_SLOT:-9d}"
+piv_args=()
+if [[ -n "${ANVIL_PIV_READER:-}" ]]; then
+    piv_args=(-r "$ANVIL_PIV_READER")
+fi
 version="$(python3 - "$root/Cargo.toml" <<'PY'
 import sys, tomllib
 with open(sys.argv[1], "rb") as file:
@@ -82,21 +86,36 @@ verify_artifacts() {
             -in SHA256SUMS -sigfile SHA256SUMS.sig
     )
     local plugin_id checksum_id
-    plugin_id="$(tr -d '\n' < "$dir/layout/share/anvil/packages/official.pub")"
+    # Key IDs are sha256:<hex> over the raw 32-byte Ed25519 public key
+    # (ADR-0034 §4), not the raw key or a DER/PEM hash.
+    plugin_id="$(python3 - "$dir/layout/share/anvil/packages/official.pub" <<'PY'
+import hashlib, sys
+raw = bytes.fromhex(open(sys.argv[1]).read().strip())
+if len(raw) != 32:
+    raise SystemExit("official.pub must contain a 32-byte hex public key")
+print(hashlib.sha256(raw).hexdigest())
+PY
+)"
     checksum_id="$(openssl pkey -pubin -in "$public_key" -outform DER \
-        | tail -c 32 | od -An -v -tx1 | tr -d ' \n')"
+        | tail -c 32 | sha256sum | awk '{print $1}')"
     [[ "$plugin_id" != "$checksum_id" ]] || {
         echo "plugin and checksum keys must differ" >&2
         exit 2
     }
     if [[ -n "$expected_fingerprint" ]]; then
-        local actual_fingerprint
-        actual_fingerprint="$(openssl pkey -pubin -in "$public_key" -outform DER \
-            | sha256sum | awk '{print $1}')"
-        [[ "$actual_fingerprint" == "$expected_fingerprint" ]] || {
-            echo "checksum key fingerprint mismatch: $actual_fingerprint" >&2
+        [[ "$checksum_id" == "$expected_fingerprint" ]] || {
+            echo "checksum key fingerprint mismatch: $checksum_id" >&2
             exit 2
         }
+    fi
+    local key_set="$dir/layout/share/anvil/packages/official.keys.json"
+    if [[ -f "$key_set" ]]; then
+        for plugin in "$dir/layout/share/anvil/packages"/*.anvil-plugin; do
+            [[ -f "$plugin.sig.key" ]] || {
+                echo "missing signing key id for $plugin" >&2
+                exit 2
+            }
+        done
     fi
     echo "plugin key:   sha256:$plugin_id"
     echo "checksum key: sha256:$checksum_id"
@@ -142,6 +161,7 @@ if [[ -n "$inputs" ]]; then
             "piv:$plugin_slot" \
             "$out/layout/share/anvil/packages"
     done
+    python3 "$root/scripts/official-key-set.py" "$out/layout/share/anvil/packages"
     verify_layout "$out/layout"
     cp "$input_sums" "$out/anvil-$version-inputs.sha256"
 else
@@ -153,7 +173,7 @@ fi
 syft "$out/layout" -o "spdx-json=$out/anvil-$version.sbom.spdx.json"
 tar --sort=name --mtime='@0' --owner=0 --group=0 --numeric-owner \
     -czf "$out/anvil-$version-linux-x86_64.tar.gz" -C "$out/layout" .
-yubico-piv-tool -a read-public-key -s "$checksum_slot" -o "$out/release.pub.pem"
+yubico-piv-tool "${piv_args[@]}" -a read-public-key -s "$checksum_slot" -o "$out/release.pub.pem"
 (
     cd "$out"
     sums=(
@@ -166,7 +186,7 @@ yubico-piv-tool -a read-public-key -s "$checksum_slot" -o "$out/release.pub.pem"
     fi
     sha256sum "${sums[@]}" > SHA256SUMS
 )
-yubico-piv-tool -a verify-pin --sign -s "$checksum_slot" -A ED25519 \
+yubico-piv-tool "${piv_args[@]}" -a verify-pin --sign -s "$checksum_slot" -A ED25519 \
     -i "$out/SHA256SUMS" -o "$out/SHA256SUMS.sig"
 
 verify_artifacts "$out"

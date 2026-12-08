@@ -1,6 +1,6 @@
 # ADR-0078: Gateway Authorization Scopes, Trust Sources, and Audit
 
-- Status: Proposed
+- Status: Proposed; not scheduled for 0.8.0; implementation deferred to the plugin platform after the release candidate exits (ADR-0021, ADR-0034, ADR-0058, ADR-0070)
 - Version: 1.0.0
 - Date: 2026-11-26
 - Related: [ADR-0001](0001-plugin-isolation.md),

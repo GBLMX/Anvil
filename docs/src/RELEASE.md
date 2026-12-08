@@ -107,13 +107,26 @@ slot (`piv:9c`) instead of a PEM path. `scripts/package-official-plugin.sh`
 signs the SHA-256 digest through `yubico-piv-tool`; the tool prompts for the PIV
 PIN and touch, and reads the matching public key from the same slot. Set
 `YUBICO_PIV_TOOL` when the binary is not on `PATH`.
+Set `ANVIL_PIV_READER` to the primary's reader name (from
+`yubico-piv-tool -a list-readers`) when more than one YubiKey is attached; the
+tool otherwise selects the first reader.
 
 The local PIV signing rehearsal is recorded in
 [docs/src/history/releases/release-yubikey-rehearsal-2026-11-22.md](history/releases/release-yubikey-rehearsal-2026-11-22.md);
 it is evidence for the hardware path, not public release authority.
 
-For `0.7.0`, ADR-0069 accepts one physical YubiKey with separate plugin and
-checksum keys in PIV slots `9c` and `9d`; a second device is deferred.
+The two-key `0.8.0` offline signing ceremony is recorded in
+[docs/src/history/releases/release-yubikey-ceremony-2026-12-08.md](history/releases/release-yubikey-ceremony-2026-12-08.md).
+
+ADR-0069 accepted one physical YubiKey with separate plugin and checksum keys
+for `0.7.0` only; that exception is historical. ADR-0034 requires at least two
+independently generated YubiKeys before the first public release: a primary for
+routine signing and an offline backup for continuity and rotation. The backup
+device is provisioned with rotated PIN and PUK and a PIN-protected management
+key; it can be stored offline
+([provisioning record](history/releases/yubikey-backup-provisioning-2026-12-08.md)).
+The multi-key official key set and the local two-key offline signing ceremony
+are landed; the CI-input handoff and verified publish remain pending.
 
 The scripted local flow is `scripts/release-yubikey.sh`. It builds the `full`
 layout, signs the plugin in slot `9c`, runs the lifecycle smoke, creates the
@@ -121,6 +134,22 @@ SBOM and tarball, signs `SHA256SUMS` in slot `9d`, and verifies both
 signatures. `--verify-only <dir>` verifies an existing bundle without the key.
 The script stops at offline signing; it does not upload or publish. It refuses
 a dirty tracked worktree or a tag that does not point at `HEAD`.
+
+Key IDs printed by the script are `sha256:` plus the SHA-256 of the raw
+32-byte Ed25519 public key (ADR-0034 §4);
+`--expected-checksum-key-sha256` takes the same hex digest.
+
+Official package trust is published as
+`share/anvil/packages/official.keys.json`. Each entry carries a `name`, a
+`sha256:` key ID, and the raw public key. Every package built by these scripts
+also carries a `.sig.key` sidecar naming the signing key; the gateway trusts the
+set, selects that key by ID, and rejects a missing or unknown ID. Set
+`ANVIL_OFFICIAL_BACKUP_PUB` to the backup public key (32-byte hex) when building
+the layout to publish both keys. Both keys remain trusted during a rotation
+overlap; remove the old key from the set after the overlap.
+
+Export the backup public key with `ykman piv keys export 9c` and take the
+32-byte hex tail of the DER key.
 
 It builds `scripts/release-layout.sh`, generates an SPDX JSON SBOM with
 `syft`, creates a tarball, writes `SHA256SUMS`, and signs the exact checksum
@@ -177,8 +206,9 @@ version and document the affected range.
 
 
 Release builds and signing are separate trust domains. CI builds unsigned
-inputs with provenance; the maintainer signs them offline with the YubiKey; a
-manual publish job verifies both before creating release assets.
+inputs with provenance; the maintainer signs them offline with the primary
+YubiKey (the backup stays offline); a manual publish job verifies both before
+creating release assets.
 
 ### 1. Build inputs
 
@@ -209,6 +239,9 @@ official plugin package with the PIV plugin key, regenerates the SBOM, creates
 the release tarball, and signs `SHA256SUMS` with the PIV checksum key. The
 signed output records the CI input checksum file.
 
+`--expected-checksum-key-sha256` is the `sha256:` key ID: the SHA-256 of the
+raw 32-byte Ed25519 checksum public key (the prefix is optional).
+
 ### 3. Stage signed assets
 
 Create a draft release and upload the signed files:
@@ -218,12 +251,12 @@ tag=v0.7.0
 version="${tag#v}"
 signed="dist/anvil-$version"
 
-gh release create "$tag-offline" \
+gh release create "offline-$tag" \
   --draft --target "$tag" \
-  --title "$tag offline signing" \
+  --title "offline-$tag signing" \
   --notes "Offline-signed assets awaiting verification"
 
-gh release upload "$tag-offline" \
+gh release upload "offline-$tag" \
   "$signed/anvil-$version-linux-x86_64.tar.gz" \
   "$signed/anvil-$version.sbom.spdx.json" \
   "$signed/anvil-$version-inputs.sha256" \
@@ -232,6 +265,10 @@ gh release upload "$tag-offline" \
   "$signed/release.pub.pem"
 ```
 
+Use a draft tag that does not start with `v`; a `v*` tag would trigger
+another `Release build`. `Release publish` deletes the offline draft and its
+tag after publishing.
+
 ### 4. Publish
 
 Run `Release publish` with:
@@ -239,10 +276,14 @@ Run `Release publish` with:
 - the release tag;
 - the tag build run ID;
 - the draft release tag from step 3;
-- the expected SHA-256 fingerprint of `release.pub.pem`.
+- the expected checksum key ID: `sha256:` plus the SHA-256 of the raw 32-byte
+  checksum public key;
+- the expected plugin key ID used to sign the official packages.
 
 The job verifies build provenance for the CI input tarball, verifies the CI
-input checksums, verifies `SHA256SUMS` and its Ed25519 signature against the
-expected checksum key, and checks that the signed input checksum file matches
-the CI artifact. It uploads only the verified files to the final release and
-deletes the offline draft.
+input checksums, proves the signed layout matches the CI inputs outside
+`share/anvil/packages`, validates the official key set and every package
+`.sig.key`, verifies each package signature and the `SHA256SUMS` Ed25519
+signature, and checks both key IDs against the expected values. It stages the
+verified files in a draft release, re-downloads and re-verifies them, publishes
+the release, and deletes the offline draft.

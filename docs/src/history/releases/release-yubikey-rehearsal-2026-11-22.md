@@ -13,6 +13,14 @@ public release.
 - Both private keys remained on the YubiKey; no PEM export was created.
 - ADR-0069 records the temporary single-device exception for `0.7.0`.
 
+Note (2026-12-08): the `sha256:` values above are the raw public keys; the
+canonical key IDs (SHA-256 of the raw keys) are
+`sha256:83db5252c79e87f8381372bc1630ae86b4cd3f1153165c2b4a5ade3506e44d67`
+(plugin) and
+`sha256:6e69831a5f6842fb4518e3f31a68760185241d58ad3e480fdfec3d96fc00ea1c`
+(checksum). The `checksum public key` value in the artifact evidence is the
+SHA-256 of `release.pub.pem`.
+
 ## Commands
 
 ```sh

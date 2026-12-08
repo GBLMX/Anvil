@@ -36,8 +36,11 @@ The workspace version is **0.8.0**.
 
 ## Remaining release gates
 
-P0/P1 items are complete and the internal feature work is closed. The remaining
-release gates are production signing custody and CI provenance.
+P0/P1 items are complete. The local two-key signing ceremony and the CI-input
+handoff/verified publish workflow are landed; a live provenance-bearing release
+run remains. Accepted slices that are still unimplemented
+(ADR-0082–ADR-0085) and the deferred ADR-0078 are tracked in the
+[ADR index](adr/index.md) and do not redefine the candidate gates.
 
 Persistent undo is deferred by
 [ADR-0026](adr/0026-persistent-undo-decision.md); revisiting it requires

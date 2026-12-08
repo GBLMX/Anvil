@@ -151,6 +151,11 @@
 - [ADR-0079: Document and View Ownership for TUI Buffers](adr/0079-document-view-ownership-for-tui-buffers.md)
 - [ADR-0080: Release Cadence and Synchronization](adr/0080-release-cadence-and-synchronization.md)
 - [ADR-0081: Stable PR Text Benchmark Gate](adr/0081-stable-pr-benchmark-gate.md)
+- [ADR-0082: Capability-Gated LSP Actions and Buffer-Local Presentation Toggles](adr/0082-capability-gated-lsp-actions.md)
+- [ADR-0083: Explicit Settings Merge and a User-Local Polish Layer](adr/0083-settings-merge-and-local-layer.md)
+- [ADR-0084: Palette-First Visual Surface and UI Polish Discipline](adr/0084-palette-first-visual-surface.md)
+- [ADR-0085: Declarative Tool Catalog and Runtime Guarantees](adr/0085-tool-catalog-and-runtime-guarantees.md)
+- [ADR-0086: ADR Ownership and Review-After Metadata](adr/0086-adr-ownership-and-review.md)
 
 # History
 
@@ -176,6 +181,8 @@
 - [Release Dry Run — 2026-11-20](history/releases/release-dry-run-2026-11-20.md)
 - [Release Dry Run — 2026-11-22](history/releases/release-dry-run-2026-11-22.md)
 - [YubiKey Release Rehearsal — 2026-11-22](history/releases/release-yubikey-rehearsal-2026-11-22.md)
+- [YubiKey Backup Provisioning — 2026-12-08](history/releases/yubikey-backup-provisioning-2026-12-08.md)
+- [YubiKey Offline Signing Ceremony — 2026-12-08](history/releases/release-yubikey-ceremony-2026-12-08.md)
 
 ## Historical analysis
 

@@ -1,7 +1,7 @@
 # ADR-0069: Single-YubiKey Exception for 0.7.0
 
-- Status: Accepted
-- Version: 1.0.0
+- Status: Historical; the 0.7.0-only exception no longer applies; a second YubiKey is available as of 2026-12-08, and ADR-0034's two-device rule governs 0.8.0+
+- Version: 1.1.0
 - Date: 2026-11-22
 - Related: [ADR-0034](0034-release-signing-authority.md),
   [ADR-0060](0060-release-checksum-signing-authority.md), [RELEASE.md](../RELEASE.md)
@@ -58,6 +58,13 @@ Negative:
 - `SHA256SUMS` verifies with the slot `9d` public key.
 - Install, upgrade, uninstall, and installed `doctor` pass with the
   hardware-signed package.
+
+The two `sha256:` values above are the raw Ed25519 public keys, not their
+SHA-256 digests. Under the ADR-0034 key-ID convention the same keys are
+`sha256:83db5252c79e87f8381372bc1630ae86b4cd3f1153165c2b4a5ade3506e44d67`
+(plugin) and
+`sha256:6e69831a5f6842fb4518e3f31a68760185241d58ad3e480fdfec3d96fc00ea1c`
+(checksum), verified from the device on 2026-12-08.
 
 ## References
 

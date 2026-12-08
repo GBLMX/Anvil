@@ -120,12 +120,15 @@ limitations. Act is a fast feedback loop, not a replacement for hosted CI.
 `docs/src/` is an mdBook source tree; `docs/src/SUMMARY.md` is the chapter
 list. The `docs` CI job builds it and `scripts/docs-check.py` fails on missing
 chapters, broken local links or anchors, plans outside their allowed
-directories, or a root Markdown count over budget.
+directories, or a root Markdown count over budget. The ADR status check
+`python3 scripts/adr-status.py --check` keeps the ADR index, SUMMARY, and
+status lines in sync.
 
 ```bash
 mdbook serve docs      # live preview on http://localhost:3000
 mdbook build docs      # writes dist/book
 python3 scripts/docs-check.py
+python3 scripts/adr-status.py --check
 ```
 
 Relative links inside the book must stay inside `docs/src/`; link to files

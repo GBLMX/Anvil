@@ -16,7 +16,11 @@ on:
         required: true
         type: string
       expected_checksum_key_sha256:
-        description: Expected SHA-256 fingerprint of release.pub.pem
+        description: sha256 key ID of release.pub.pem (raw 32-byte key hash)
+        required: true
+        type: string
+      expected_plugin_key_sha256:
+        description: sha256 key ID used to sign the official packages
         required: true
         type: string
 
@@ -25,6 +29,10 @@ permissions:
   attestations: read
   contents: write
 
+concurrency:
+  group: release-publish-${{ inputs.tag }}
+  cancel-in-progress: false
+
 jobs:
   publish:
     runs-on: ubuntu-latest
@@ -32,6 +40,30 @@ jobs:
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v7
+
+      - name: Validate handoff inputs
+        env:
+          TAG: ${{ inputs.tag }}
+          SIGNED_TAG: ${{ inputs.signed_release_tag }}
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.-]+)?$ ]] || {
+            echo "tag must look like vX.Y.Z or vX.Y.Z-rc.N" >&2
+            exit 1
+          }
+          [[ "$SIGNED_TAG" != "$TAG" ]] || {
+            echo "signed_release_tag must differ from tag" >&2
+            exit 1
+          }
+          [[ "$SIGNED_TAG" != v* ]] || {
+            echo "signed_release_tag must not start with v; use offline-<tag>" >&2
+            exit 1
+          }
+          draft="$(gh release view "$SIGNED_TAG" --json isDraft -q .isDraft)"
+          [[ "$draft" == "true" ]] || {
+            echo "$SIGNED_TAG is not a draft release" >&2
+            exit 1
+          }
 
       - name: Download CI build inputs
         uses: actions/download-artifact@v4
@@ -57,36 +89,26 @@ jobs:
             --source-ref "refs/tags/${{ inputs.tag }}" \
             --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release.yml"
 
-      - name: Verify CI input checksums
-        run: |
-          set -euo pipefail
-          cd build-inputs
-          checksum="$(find . -maxdepth 1 -name 'anvil-*-inputs.sha256' -print -quit)"
-          test -n "$checksum"
-          sha256sum -c "$checksum"
-
-      - name: Verify signed release
+      - name: Verify CI inputs and signed release
         env:
-          EXPECTED_CHECKSUM_KEY_SHA256: ${{ inputs.expected_checksum_key_sha256 }}
           TAG: ${{ inputs.tag }}
+          CHECKSUM_KEY: ${{ inputs.expected_checksum_key_sha256 }}
+          PLUGIN_KEY: ${{ inputs.expected_plugin_key_sha256 }}
         run: |
           set -euo pipefail
-          cd signed
-          sha256sum -c SHA256SUMS
-          openssl pkeyutl -verify -pubin -inkey release.pub.pem -rawin \
-            -in SHA256SUMS -sigfile SHA256SUMS.sig
-          actual="$(openssl pkey -pubin -in release.pub.pem -outform DER \
-            | sha256sum | awk '{print $1}')"
-          test "$actual" = "${EXPECTED_CHECKSUM_KEY_SHA256,,}"
-          version="${TAG#v}"
-          cmp "anvil-$version-inputs.sha256" "../build-inputs/anvil-$version-inputs.sha256"
+          scripts/verify-release-assets.sh \
+            build-inputs signed "$TAG" "$CHECKSUM_KEY" "$PLUGIN_KEY"
 
-      - name: Publish verified release
+      - name: Upload verified assets to a draft
         env:
           TAG: ${{ inputs.tag }}
         run: |
           set -euo pipefail
           version="${TAG#v}"
+          prerelease=()
+          if [[ "$version" == *-* ]]; then
+            prerelease=(--prerelease)
+          fi
           files=(
             "signed/anvil-$version-linux-x86_64.tar.gz"
             "signed/anvil-$version.sbom.spdx.json"
@@ -98,8 +120,35 @@ jobs:
           for file in "${files[@]}"; do
             test -f "$file"
           done
-          gh release view "$TAG" >/dev/null 2>&1 || \
-            gh release create "$TAG" --verify-tag --title "$TAG" \
-              --notes "Verified release $TAG"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            draft="$(gh release view "$TAG" --json isDraft -q .isDraft)"
+            [[ "$draft" == "true" ]] || {
+              echo "$TAG is already published" >&2
+              exit 1
+            }
+          else
+            gh release create "$TAG" --draft --verify-tag "${prerelease[@]}" \
+              --title "$TAG" --notes "Verified release $TAG"
+          fi
           gh release upload "$TAG" "${files[@]}" --clobber
-          gh release delete "${{ inputs.signed_release_tag }}" --yes
+
+      - name: Verify uploaded draft
+        env:
+          TAG: ${{ inputs.tag }}
+          CHECKSUM_KEY: ${{ inputs.expected_checksum_key_sha256 }}
+          PLUGIN_KEY: ${{ inputs.expected_plugin_key_sha256 }}
+        run: |
+          set -euo pipefail
+          rm -rf published
+          gh release download "$TAG" --dir published --clobber
+          scripts/verify-release-assets.sh \
+            build-inputs published "$TAG" "$CHECKSUM_KEY" "$PLUGIN_KEY"
+
+      - name: Publish and remove the offline draft
+        env:
+          TAG: ${{ inputs.tag }}
+          SIGNED_TAG: ${{ inputs.signed_release_tag }}
+        run: |
+          set -euo pipefail
+          gh release edit "$TAG" --draft=false
+          gh release delete "$SIGNED_TAG" --yes --cleanup-tag

@@ -1,6 +1,6 @@
 # ADR-0074: Anvil-TUI State Decomposition and Crate Boundary
 
-- Status: Proposed; dependency-direction gate implemented; state/page extraction pending
+- Status: Accepted; partially implemented: dependency-direction gate landed; state/page extraction pending
 - Date: 2026-11-24
 - Related: [ADR-0013](0013-kernel-distribution-boundary.md),
   [ADR-0024](0024-tui-state-and-domain-boundaries.md),

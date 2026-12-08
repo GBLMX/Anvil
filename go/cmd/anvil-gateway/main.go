@@ -2,7 +2,9 @@ package main
 
 import (
 	"context"
+	"crypto/ed25519"
 	"encoding/hex"
+	"errors"
 	"flag"
 	"fmt"
 	"log"
@@ -215,16 +217,34 @@ func main() {
 }
 
 func installBundledPackages(store *pkg.Store, directory, trustPath string) error {
-	keyData, err := os.ReadFile(filepath.Join(directory, "official.pub"))
-	if err != nil {
-		return fmt.Errorf("read official public key: %w", err)
+	keySet, keySetErr := pkg.LoadOfficialKeySet(filepath.Join(directory, "official.keys.json"))
+	if keySetErr != nil && !errors.Is(keySetErr, os.ErrNotExist) {
+		return keySetErr
 	}
-	publicKey, err := pkg.DecodePublicKey(string(keyData))
-	if err != nil {
-		return fmt.Errorf("decode official public key: %w", err)
-	}
-	if err := pkg.AddTrustedKey(trustPath, "official", publicKey); err != nil {
-		return fmt.Errorf("trust official key: %w", err)
+	useKeySet := keySetErr == nil
+	var legacyKey ed25519.PublicKey
+	if useKeySet {
+		for _, key := range keySet.Keys {
+			publicKey, err := key.Ed25519()
+			if err != nil {
+				return fmt.Errorf("decode official key %q: %w", key.Name, err)
+			}
+			if err := pkg.AddTrustedKey(trustPath, "official:"+key.Name, publicKey); err != nil {
+				return fmt.Errorf("trust official key %q: %w", key.Name, err)
+			}
+		}
+	} else {
+		keyData, err := os.ReadFile(filepath.Join(directory, "official.pub"))
+		if err != nil {
+			return fmt.Errorf("read official public key: %w", err)
+		}
+		legacyKey, err = pkg.DecodePublicKey(string(keyData))
+		if err != nil {
+			return fmt.Errorf("decode official public key: %w", err)
+		}
+		if err := pkg.AddTrustedKey(trustPath, "official", legacyKey); err != nil {
+			return fmt.Errorf("trust official key: %w", err)
+		}
 	}
 	entries, err := os.ReadDir(directory)
 	if err != nil {
@@ -240,14 +260,12 @@ func installBundledPackages(store *pkg.Store, directory, trustPath string) error
 		if _, err := os.Stat(signaturePath); err != nil {
 			return fmt.Errorf("signature for %s: %w", entry.Name(), err)
 		}
-		result, err := store.InstallPackage(
-			archivePath,
-			signaturePath,
-			publicKey,
-			"",
-			trustPath,
-			"official",
-		)
+		var result pkg.ManagedPlugin
+		if useKeySet {
+			result, err = pkg.InstallOfficialPackage(store, archivePath, signaturePath, keySet, trustPath, "official")
+		} else {
+			result, err = store.InstallPackage(archivePath, signaturePath, legacyKey, "", trustPath, "official")
+		}
 		if err != nil {
 			return fmt.Errorf("install %s: %w", entry.Name(), err)
 		}

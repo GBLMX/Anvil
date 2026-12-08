@@ -1,6 +1,6 @@
 # ADR-0034: Release and Plugin Signing Authority
 
-- Status: Proposed; plugin public-release direction selected, checksum authority split to ADR-0060
+- Status: Accepted; partially implemented: internal CI signing, PIV packaging, backup YubiKey, multi-key official key set with signing key IDs, and a local two-key offline signing ceremony landed 2026-12-08; CI-input handoff and verified publish workflow landed 2026-12-08, live provenance run pending
 - Date: 2026-11-13
 - Related: [ADR-0021](0021-signed-plugin-index.md),
   [ADR-0020](0020-content-addressed-plugin-store.md),

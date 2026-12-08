@@ -53,6 +53,7 @@ if [[ -n "${ANVIL_PLUGIN_SIGNING_KEY:-}" ]]; then
       "$ANVIL_PLUGIN_SIGNING_KEY" \
       "$out/share/anvil/packages"
   done
+  python3 scripts/official-key-set.py "$out/share/anvil/packages"
 fi
 
 printf 'release layout: %s\n' "$out"

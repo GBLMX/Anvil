@@ -8,6 +8,14 @@ post-`0.5.0` feature line.
 
 ## [Unreleased]
 ### Added
+- Official release packages now publish `share/anvil/packages/official.keys.json`
+  and a `.sig.key` sidecar per package. The gateway trusts the key set, selects
+  the signer by `sha256:` ID, and fails closed on a missing or unknown ID.
+- `ANVIL_PIV_READER` selects the signing YubiKey by reader name when multiple
+  devices are attached.
+- `Release publish` verifies CI provenance, CI-input/layout equality, the
+  official key set, package signatures, and the checksum signature before
+  publishing; `release-yubikey.sh --inputs` produces the handoff bundle.
 - Haskell support: `.hs` syntax highlighting and symbols via
   `official-language-haskell`, plus built-in `haskell-language-server`
   discovery for `.hs`/`.lhs` files.

@@ -118,8 +118,9 @@ Managed packages with the same plugin ID take precedence.
 
 Release verification uses the signed `SHA256SUMS`, SPDX SBOM, and GitHub
 build-provenance attestation described in [RELEASE.md](RELEASE.md). The
-package signature is checked against `share/anvil/packages/official.pub`
-before a package enters the store.
+package signature is checked against the key named by its `.sig.key` sidecar in
+`share/anvil/packages/official.keys.json` before a package enters the store. A
+legacy layout without a key set falls back to `official.pub`.
 
 
 ## Portable deployment builds

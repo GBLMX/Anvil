@@ -34,18 +34,18 @@ their decision sections.
 | [0026](0026-persistent-undo-decision.md) | Persistent undo is deferred and gated | Accepted |
 | [0027](0027-distribution-composition-crate.md) | Standard distribution composition crate and two consumers | Accepted |
 | [0028](0028-module-contract.md) | Trusted source-level module contract | Accepted |
-| [0029](0029-git-module-extension-points.md) | Git module extension points | Accepted for implementation |
-| [0030](0030-workspace-index-module.md) | Workspace index module extension points | Accepted for implementation |
-| [0031](0031-desktop-url-opener-module.md) | Desktop URL opener module | Accepted for implementation |
-| [0032](0032-language-tooling-service.md) | Language tooling service slot | Accepted for implementation |
-| [0033](0033-latex-language-provider.md) | LaTeX language provider | Accepted for implementation |
-| [0034](0034-release-signing-authority.md) | Hardware-backed public-release signing; offline YubiKey flow | Proposed; public-release direction selected |
+| [0029](0029-git-module-extension-points.md) | Git module extension points | Accepted; implemented for 0.7.1 |
+| [0030](0030-workspace-index-module.md) | Workspace index module extension points | Accepted; bounded index and module slice landed |
+| [0031](0031-desktop-url-opener-module.md) | Desktop URL opener module | Accepted; initial URL-opener slice landed |
+| [0032](0032-language-tooling-service.md) | Language tooling service slot | Accepted; implemented |
+| [0033](0033-latex-language-provider.md) | LaTeX language provider | Accepted; provider and syntax highlighting landed |
+| [0034](0034-release-signing-authority.md) | Hardware-backed public-release signing; offline YubiKey flow | Accepted; partially implemented: internal CI signing, PIV packaging, backup YubiKey, multi-key official key set with signing key IDs, and a local two-key offline signing ceremony landed 2026-12-08; CI-input handoff and verified publish workflow landed 2026-12-08, live provenance run pending |
 | [0035](0035-plugin-wit-seams.md) | Plugin WIT contract from editor seams | Proposed |
-| [0036](0036-typst-language-provider.md) | Typst language provider and feature-gated grammar | Accepted for implementation |
+| [0036](0036-typst-language-provider.md) | Typst language provider and feature-gated grammar | Accepted; implemented 2026-11-13 |
 | [0037](0037-kernel-api-baseline.md) | Kernel API baseline during internal polish | Accepted |
 | [0038](0038-project-settings-trust.md) | Project settings are trust-gated | Accepted |
 | [0039](0039-plugin-event-transport.md) | Plugin event transport and interaction boundary | Proposed |
-| [0040](0040-helix-keymap-compatibility.md) | Helix-compatible keymap preset and shared command contexts | Accepted |
+| [0040](0040-helix-keymap-compatibility.md) | Helix-compatible keymap preset and shared command contexts | Accepted; alias preset superseded |
 | [0041](0041-tui-primitive-extraction.md) | TUI primitive extraction | Accepted |
 | [0042](0042-selection-first-session-frontend.md) | Selection-first core, headless session, thin frontend | Accepted |
 | [0043](0043-plugin-api-1-1.md) | Plugin API 1.1 capability and selection contract | Proposed |
@@ -74,19 +74,45 @@ their decision sections.
 | [0066](0066-bounded-background-task-lifecycle.md) | Bounded task ownership, cancellation, and deterministic shutdown | Accepted; implemented |
 | [0067](0067-settings-file-hot-reload.md) | Poll settings and language files, preserve last-good config, defer while Settings is open | Accepted; implemented 2026-11-20 |
 | [0068](0068-tui-visual-language-and-markers.md) | Shared TUI glyph vocabulary, file icon routing, and panel conventions | Accepted; shared glyphs and file icons implemented 2026-11-20 |
-| [0069](0069-single-yubikey-0-7-0-exception.md) | One YubiKey with separate plugin and checksum keys for 0.7.0 | Accepted; second device deferred |
-| [0070](0070-ide-extension-contributions-and-execution-trust.md) | IDE integration descriptors and extension execution trust | Accepted; implementation pending |
+| [0069](0069-single-yubikey-0-7-0-exception.md) | One YubiKey with separate plugin and checksum keys for 0.7.0 | Historical; the 0.7.0-only exception no longer applies; a second YubiKey is available as of 2026-12-08, and ADR-0034's two-device rule governs 0.8.0+ |
+| [0070](0070-ide-extension-contributions-and-execution-trust.md) | IDE integration descriptors and extension execution trust | Accepted; descriptor and grant contract implemented |
 | [0071](0071-tui-terminal-capability-and-frame-delivery.md) | TUI terminal capability and frame delivery upgrade | Accepted; terminal profile, synchronized draw, keyboard normalization, and wide-character truncation implemented |
 | [0072](0072-opt-in-osc52-clipboard-fallback.md) | Opt-in OSC 52 clipboard write fallback | Accepted; implemented 2026-11-23 |
 | [0073](0073-tui-motion-and-transition-boundary.md) | TUI motion and transition boundary | Accepted; overlay and alert enter fades implemented; TachyonFX deferred |
-| [0074](0074-anvil-tui-state-decomposition-and-crate-boundary.md) | Anvil-TUI state decomposition, dependency direction, and conditional crate extraction | Proposed; dependency-direction gate implemented; state/page extraction pending |
+| [0074](0074-anvil-tui-state-decomposition-and-crate-boundary.md) | Anvil-TUI state decomposition, dependency direction, and conditional crate extraction | Accepted; partially implemented: dependency-direction gate landed; state/page extraction pending |
 | [0075](0075-settings-environment-compatibility-surface.md) | Settings environment compatibility surface | Accepted; warning path and migration tests landed 2026-11-28; removal pending |
-| [0076](0076-built-in-lsp-profile-scope.md) | Built-in LSP profile scope | Proposed; explicit/setup profiles and doctor catalog diff implemented; catalog reduction pending |
+| [0076](0076-built-in-lsp-profile-scope.md) | Built-in LSP profile scope | Accepted; partially implemented: explicit/setup profiles and doctor catalog diff landed 2026-12-02; catalog reduction pending |
 | [0077](0077-benchmark-only-text-backends.md) | Benchmark-only text backends | Accepted; implemented 2026-11-24 |
-| [0078](0078-gateway-authorization-scopes-and-audit.md) | Gateway authorization scopes, trust sources, and audit | Proposed |
+| [0078](0078-gateway-authorization-scopes-and-audit.md) | Gateway authorization scopes, trust sources, and audit | Proposed; not scheduled for 0.8.0; implementation deferred to the plugin platform after the release candidate exits (ADR-0021, ADR-0034, ADR-0058, ADR-0070) |
 | [0079](0079-document-view-ownership-for-tui-buffers.md) | Document and view ownership for TUI buffers | Accepted; shared document/view store implemented 2026-11-27 |
 | [0080](0080-release-cadence-and-synchronization.md) | Release cadence, freeze policy, and synchronization rails | Accepted; PR benchmark gate amended by ADR-0081 |
 | [0081](0081-stable-pr-benchmark-gate.md) | Stable PR text benchmark gate | Accepted; implemented 2026-11-27 |
+| [0082](0082-capability-gated-lsp-actions.md) | Capability-gated LSP actions and buffer-local presentation toggles | Accepted; implementation pending |
+| [0083](0083-settings-merge-and-local-layer.md) | Explicit settings merge and a user-local polish layer | Accepted; implementation pending |
+| [0084](0084-palette-first-visual-surface.md) | Palette-first visual surface and UI polish discipline | Accepted; implementation pending |
+| [0085](0085-tool-catalog-and-runtime-guarantees.md) | Declarative tool catalog and runtime guarantees | Accepted; implementation pending |
+| [0086](0086-adr-ownership-and-review.md) | ADR ownership and review-after metadata | Accepted; implemented 2026-12-08; legacy Owner/Review-after backfill continues opportunistically until 2027-01-31 |
+
+## Status Tracking
+
+The table above is the human view. The source of truth is each ADR's
+`- Status:` line; keep the two in sync.
+
+New ADRs also carry `Owner` and `Review after` from
+[ADR-0086](0086-adr-ownership-and-review.md): the owner is a GitHub handle or
+team, and the review date is a trigger rather than an expiry. ADRs 0001-0085
+may omit both during the legacy backfill; new records default to `@GBLMX` and
+`Date + 180 days`.
+
+```bash
+python3 scripts/adr-status.py          # Markdown status table
+python3 scripts/adr-status.py --json   # machine-readable output
+python3 scripts/adr-status.py --check  # CI drift check
+```
+
+`--check` verifies index/SUMMARY coverage, decision-class agreement,
+supersession links, and owner/review-after metadata for ADR-0086+.
+Implementation-state drift and overdue reviews are warnings.
 
 ## Numbering Rule
 
