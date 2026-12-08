@@ -87,7 +87,7 @@ their decision sections.
 | [0079](0079-document-view-ownership-for-tui-buffers.md) | Document and view ownership for TUI buffers | Accepted; shared document/view store implemented 2026-11-27 |
 | [0080](0080-release-cadence-and-synchronization.md) | Release cadence, freeze policy, and synchronization rails | Accepted; PR benchmark gate amended by ADR-0081 |
 | [0081](0081-stable-pr-benchmark-gate.md) | Stable PR text benchmark gate | Accepted; implemented 2026-11-27 |
-| [0082](0082-capability-gated-lsp-actions.md) | Capability-gated LSP actions and buffer-local presentation toggles | Accepted; implementation pending |
+| [0082](0082-capability-gated-lsp-actions.md) | Capability-gated LSP actions and buffer-local presentation toggles | Accepted; partially implemented: capability-derived availability is wired into key dispatch, palette, Ex, and `:lsp-status`; buffer-local presentation toggles pending |
 | [0083](0083-settings-merge-and-local-layer.md) | Explicit settings merge and a user-local polish layer | Accepted; implementation pending |
 | [0084](0084-palette-first-visual-surface.md) | Palette-first visual surface and UI polish discipline | Accepted; implementation pending |
 | [0085](0085-tool-catalog-and-runtime-guarantees.md) | Declarative tool catalog and runtime guarantees | Accepted; implementation pending |

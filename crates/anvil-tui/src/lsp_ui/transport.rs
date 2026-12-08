@@ -45,6 +45,16 @@ impl Model {
             self.file.dirty = true;
             return None;
         };
+        if let Some(method) = anvil_lsp_client::LspMethod::from_request(method) {
+            let (target, _, _) = crate::lsp_runtime::lsp_target(self, method);
+            if !self
+                .language
+                .lsp
+                .method_available(target.as_ref(), method, false, false)
+            {
+                return None;
+            }
+        }
         let id = self.language.lsp_requests.reserve_request_id();
         if self.active_lsp_worker().is_none() {
             self.status.text = "E: lsp is not running".to_owned();

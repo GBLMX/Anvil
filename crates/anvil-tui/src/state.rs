@@ -586,6 +586,8 @@ pub(crate) struct LspTransportState {
     pub(crate) pending_sync: Option<(PathBuf, String)>,
     pub(crate) last_synced: Option<(PathBuf, u64)>,
     pub(crate) change_due: Option<Instant>,
+    pub(crate) capability_generation: HashMap<LspKey, u64>,
+    pub(crate) capability_cache: HashMap<(LspKey, u64), lsp::LspCapabilities>,
 }
 
 #[derive(Default)]

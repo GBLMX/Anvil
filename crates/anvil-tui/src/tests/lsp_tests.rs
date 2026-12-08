@@ -438,10 +438,16 @@ fn gi_and_go_dispatch_call_hierarchy_requests() {
     };
     press(&mut model, KeyCode::Char('g'));
     press(&mut model, KeyCode::Char('i'));
-    assert_eq!(model.status.text, "E: lsp is not running");
+    assert_eq!(
+        model.status.text,
+        "E: LSP action unavailable: textDocument/prepareCallHierarchy"
+    );
     press(&mut model, KeyCode::Char('g'));
     press(&mut model, KeyCode::Char('o'));
-    assert_eq!(model.status.text, "E: lsp is not running");
+    assert_eq!(
+        model.status.text,
+        "E: LSP action unavailable: textDocument/prepareCallHierarchy"
+    );
 }
 
 #[ignore = "requires anvil-gateway"]

@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::state::LspPollEffect;
+use anvil_lsp_client::{LspCapabilities, LspMethod};
 use anvil_session::plugin_events::{DiagnosticsChanged, PluginEvent};
 
 fn truncate_event_text(text: &str, max: usize) -> String {
@@ -25,6 +26,70 @@ fn lsp_worker_replacement_required(active: &LspKey, desired: &LspKey) -> bool {
     active.0 != desired.0 || active.1 != desired.1
 }
 
+impl crate::state::LspTransportState {
+    pub(crate) fn capabilities(&mut self, key: &LspKey) -> Option<LspCapabilities> {
+        let generation = self.capability_generation.get(key).copied().unwrap_or(0);
+        if let Some(capabilities) = self.capability_cache.get(&(key.clone(), generation)) {
+            return Some(capabilities.clone());
+        }
+        let capabilities = self
+            .workers
+            .get(key)
+            .and_then(|worker| worker.capabilities());
+        if let Some(capabilities) = &capabilities {
+            self.capability_cache
+                .insert((key.clone(), generation), capabilities.clone());
+        }
+        capabilities
+    }
+
+    pub(crate) fn bump_generation(&mut self, key: &LspKey) {
+        let generation = self.capability_generation.entry(key.clone()).or_insert(0);
+        *generation = generation.wrapping_add(1);
+        self.capability_cache.retain(|(cached, _), _| cached != key);
+    }
+
+    pub(crate) fn method_available(
+        &mut self,
+        target: Option<&LspKey>,
+        method: LspMethod,
+        external_format: bool,
+        cached_workspace: bool,
+    ) -> bool {
+        if cached_workspace {
+            return true;
+        }
+        let Some(target) = target else {
+            return external_format;
+        };
+        let keys = self
+            .workers
+            .keys()
+            .filter(|key| key.1 == target.1 && key.2 == target.2)
+            .cloned()
+            .collect::<Vec<_>>();
+        for key in keys {
+            if self
+                .capabilities(&key)
+                .is_some_and(|capabilities| capabilities.supports(method))
+            {
+                return true;
+            }
+        }
+        external_format
+    }
+}
+
+pub(crate) fn lsp_target(model: &Model, method: LspMethod) -> (Option<LspKey>, bool, bool) {
+    let cached_workspace =
+        method == LspMethod::WorkspaceSymbol && !model.cached_workspace_symbols().is_empty();
+    let Some(path) = model.session.path.clone() else {
+        return (None, false, cached_workspace);
+    };
+    let external_format =
+        method == LspMethod::Formatting && crate::format::formatter_language(&path).is_some();
+    (model.lsp_key(&path), external_format, cached_workspace)
+}
 impl Model {
     pub(crate) fn clear_lsp_ui(&mut self) {
         self.clear_lsp_requests();
@@ -62,6 +127,7 @@ impl Model {
         }
         let root = self.lsp_status_root(&active);
         self.language.lsp.workers.remove(&active);
+        self.language.lsp.bump_generation(&active);
         self.language.lsp.retries.remove(&active);
         self.language
             .lsp
@@ -93,6 +159,7 @@ impl Model {
         let mut clear_ui = false;
         for key in keys {
             self.language.lsp.workers.remove(&key);
+            self.language.lsp.bump_generation(&key);
             self.language.lsp.status.remove(&key);
             self.language.lsp.retries.remove(&key);
             self.language.inlay_hints.support.remove(&key);
@@ -206,6 +273,19 @@ impl Model {
             settings.language_id.clone(),
             owning_root.clone(),
         );
+        let generation = self
+            .language
+            .lsp
+            .capability_generation
+            .get(&key)
+            .copied()
+            .unwrap_or(0);
+        let method_count = self
+            .language
+            .lsp
+            .capabilities(&key)
+            .map(|capabilities| capabilities.methods.len())
+            .unwrap_or(0);
         let status = self.language.lsp.status.get(&key);
         let project_root = self.lsp_status_root(&key);
         let state = status.map(LspStatus::label).unwrap_or_else(|| {
@@ -246,6 +326,7 @@ impl Model {
             detail.push_str(&format!(" · {error}"));
         }
         detail.push_str(&format!(" · retries {retries} · markers {markers}"));
+        detail.push_str(&format!(" · gen {generation} · methods {method_count}"));
         self.status.text = detail;
         self.file.dirty = true;
     }
@@ -437,6 +518,7 @@ impl Model {
                 self.language.lsp.config = Some(desired.clone());
                 let root = worker.root().to_path_buf();
                 self.language.lsp.workers.insert(desired.clone(), worker);
+                self.language.lsp.bump_generation(&desired);
                 self.language
                     .lsp
                     .status
@@ -472,6 +554,7 @@ impl Model {
         if let Some(key) = self.language.lsp.config.take() {
             let root = self.lsp_status_root(&key);
             self.language.lsp.workers.remove(&key);
+            self.language.lsp.bump_generation(&key);
             self.language.lsp.retries.remove(&key);
             self.language
                 .lsp
@@ -596,6 +679,7 @@ impl Model {
             LspEvent::Crashed(error) => {
                 let root = self.lsp_status_root(key);
                 self.language.lsp.workers.remove(key);
+                self.language.lsp.bump_generation(key);
                 if active {
                     self.language.lsp.config = None;
                     self.clear_lsp_ui();
@@ -639,6 +723,7 @@ impl Model {
             LspEvent::StartupError(error) => {
                 let root = self.lsp_status_root(key);
                 self.language.lsp.workers.remove(key);
+                self.language.lsp.bump_generation(key);
                 if active {
                     self.language.lsp.config = None;
                     self.clear_lsp_ui();
@@ -662,6 +747,7 @@ impl Model {
             LspEvent::Error(error) => {
                 let root = self.lsp_status_root(key);
                 self.language.lsp.workers.remove(key);
+                self.language.lsp.bump_generation(key);
                 if active {
                     self.language.lsp.config = None;
                     self.clear_lsp_ui();
@@ -882,6 +968,8 @@ impl Model {
         self.workspace.file_worker = None;
         self.workspace.root_file_workers.clear();
         self.language.lsp.workers.clear();
+        self.language.lsp.capability_generation.clear();
+        self.language.lsp.capability_cache.clear();
 
         self.language.lsp.config = None;
         self.language.lsp.retries.clear();
@@ -1370,6 +1458,78 @@ mod status_tests {
         assert!(matches!(
             model.language.lsp.status.get(&key),
             Some(LspStatus::Failed { error, .. }) if error.contains("gateway")
+        ));
+    }
+
+    #[test]
+    fn lsp_command_availability_tracks_capabilities() {
+        let mut model = Model::new(EditorState::from_text(""), None);
+        let method = LspMethod::Definition;
+        let (target, external_format, cached_workspace) = lsp_target(&model, method);
+        assert!(!model.language.lsp.method_available(
+            target.as_ref(),
+            method,
+            external_format,
+            cached_workspace,
+        ));
+        assert!(crate::lsp_availability::command_method("theme").is_none());
+    }
+
+    #[test]
+    fn capability_cache_invalidates_on_generation_bump() {
+        let mut model = Model::new(EditorState::from_text(""), None);
+        let key: LspKey = (
+            "rust".to_owned(),
+            "rust".to_owned(),
+            std::path::PathBuf::from("/ws"),
+        );
+        model
+            .language
+            .lsp
+            .capability_generation
+            .insert(key.clone(), 1);
+        model.language.lsp.capability_cache.insert(
+            (key.clone(), 1),
+            LspCapabilities {
+                inlay_hints: false,
+                semantic_token_types: Vec::new(),
+                completion_trigger_characters: Vec::new(),
+                completion_all_commit_characters: Vec::new(),
+                signature_help_trigger_characters: Vec::new(),
+                signature_help_retrigger_characters: Vec::new(),
+                methods: std::collections::BTreeSet::from([LspMethod::Definition]),
+                server_info: None,
+            },
+        );
+        assert!(model.language.lsp.capabilities(&key).is_some());
+        model.language.lsp.bump_generation(&key);
+        assert_eq!(model.language.lsp.capability_generation.get(&key), Some(&2));
+        assert!(model.language.lsp.capability_cache.is_empty());
+    }
+
+    #[test]
+    fn formatting_falls_back_to_external_formatter() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let rust = dir.path().join("main.rs");
+        std::fs::write(&rust, "fn main() {}\n").expect("write");
+        let mut model = Model::open(&rust).expect("open");
+        let method = LspMethod::Formatting;
+        let (target, external_format, cached_workspace) = lsp_target(&model, method);
+        assert!(model.language.lsp.method_available(
+            target.as_ref(),
+            method,
+            external_format,
+            cached_workspace,
+        ));
+        let text = dir.path().join("notes.txt");
+        std::fs::write(&text, "text\n").expect("write");
+        let mut model = Model::open(&text).expect("open");
+        let (target, external_format, cached_workspace) = lsp_target(&model, method);
+        assert!(!model.language.lsp.method_available(
+            target.as_ref(),
+            method,
+            external_format,
+            cached_workspace,
         ));
     }
 }

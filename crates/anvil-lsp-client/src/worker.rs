@@ -2,7 +2,7 @@ use crate::lsp::{Diagnostic, publish_diagnostics};
 use anvil_ipc::{ClientError, GatewayClient};
 use anvil_task::{DataError, TaskContext, TaskEvent as TaskGroupEvent, TaskGroup, TaskGroupConfig};
 use serde_json::Value;
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::{
     Arc, Mutex,
@@ -16,6 +16,131 @@ const INITIALIZE_TIMEOUT: Duration = Duration::from_secs(10);
 const LSP_COMMAND_CAPACITY: usize = 1024;
 const LSP_EVENT_CAPACITY: usize = 1024;
 const LSP_SHUTDOWN: Duration = Duration::from_millis(250);
+/// One LSP request surface tracked for availability.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum LspMethod {
+    Completion,
+    SignatureHelp,
+    Hover,
+    Declaration,
+    Definition,
+    TypeDefinition,
+    Implementation,
+    References,
+    DocumentHighlight,
+    DocumentSymbol,
+    WorkspaceSymbol,
+    CodeAction,
+    Rename,
+    Formatting,
+    RangeFormatting,
+    CallHierarchy,
+    CodeLens,
+    InlayHint,
+    SemanticTokens,
+}
+
+impl LspMethod {
+    pub const ALL: &'static [Self] = &[
+        Self::Completion,
+        Self::SignatureHelp,
+        Self::Hover,
+        Self::Declaration,
+        Self::Definition,
+        Self::TypeDefinition,
+        Self::Implementation,
+        Self::References,
+        Self::DocumentHighlight,
+        Self::DocumentSymbol,
+        Self::WorkspaceSymbol,
+        Self::CodeAction,
+        Self::Rename,
+        Self::Formatting,
+        Self::RangeFormatting,
+        Self::CallHierarchy,
+        Self::CodeLens,
+        Self::InlayHint,
+        Self::SemanticTokens,
+    ];
+
+    /// Primary request method used in user-facing messages.
+    pub fn as_request(self) -> &'static str {
+        match self {
+            Self::Completion => "textDocument/completion",
+            Self::SignatureHelp => "textDocument/signatureHelp",
+            Self::Hover => "textDocument/hover",
+            Self::Declaration => "textDocument/declaration",
+            Self::Definition => "textDocument/definition",
+            Self::TypeDefinition => "textDocument/typeDefinition",
+            Self::Implementation => "textDocument/implementation",
+            Self::References => "textDocument/references",
+            Self::DocumentHighlight => "textDocument/documentHighlight",
+            Self::DocumentSymbol => "textDocument/documentSymbol",
+            Self::WorkspaceSymbol => "workspace/symbol",
+            Self::CodeAction => "textDocument/codeAction",
+            Self::Rename => "textDocument/rename",
+            Self::Formatting => "textDocument/formatting",
+            Self::RangeFormatting => "textDocument/rangeFormatting",
+            Self::CallHierarchy => "textDocument/prepareCallHierarchy",
+            Self::CodeLens => "textDocument/codeLens",
+            Self::InlayHint => "textDocument/inlayHint",
+            Self::SemanticTokens => "textDocument/semanticTokens/full",
+        }
+    }
+
+    pub fn from_request(method: &str) -> Option<Self> {
+        Some(match method {
+            "textDocument/completion" => Self::Completion,
+            "textDocument/signatureHelp" => Self::SignatureHelp,
+            "textDocument/hover" => Self::Hover,
+            "textDocument/declaration" => Self::Declaration,
+            "textDocument/definition" => Self::Definition,
+            "textDocument/typeDefinition" => Self::TypeDefinition,
+            "textDocument/implementation" => Self::Implementation,
+            "textDocument/references" => Self::References,
+            "textDocument/documentHighlight" => Self::DocumentHighlight,
+            "textDocument/documentSymbol" => Self::DocumentSymbol,
+            "workspace/symbol" => Self::WorkspaceSymbol,
+            "textDocument/codeAction" => Self::CodeAction,
+            "textDocument/rename" => Self::Rename,
+            "textDocument/formatting" => Self::Formatting,
+            "textDocument/rangeFormatting" => Self::RangeFormatting,
+            "textDocument/prepareCallHierarchy"
+            | "callHierarchy/incomingCalls"
+            | "callHierarchy/outgoingCalls" => Self::CallHierarchy,
+            "textDocument/codeLens" => Self::CodeLens,
+            "textDocument/inlayHint" => Self::InlayHint,
+            "textDocument/semanticTokens/full"
+            | "textDocument/semanticTokens/full/delta"
+            | "textDocument/semanticTokens/range" => Self::SemanticTokens,
+            _ => return None,
+        })
+    }
+
+    fn capability_key(self) -> &'static str {
+        match self {
+            Self::Completion => "completionProvider",
+            Self::SignatureHelp => "signatureHelpProvider",
+            Self::Hover => "hoverProvider",
+            Self::Declaration => "declarationProvider",
+            Self::Definition => "definitionProvider",
+            Self::TypeDefinition => "typeDefinitionProvider",
+            Self::Implementation => "implementationProvider",
+            Self::References => "referencesProvider",
+            Self::DocumentHighlight => "documentHighlightProvider",
+            Self::DocumentSymbol => "documentSymbolProvider",
+            Self::WorkspaceSymbol => "workspaceSymbolProvider",
+            Self::CodeAction => "codeActionProvider",
+            Self::Rename => "renameProvider",
+            Self::Formatting => "documentFormattingProvider",
+            Self::RangeFormatting => "documentRangeFormattingProvider",
+            Self::CallHierarchy => "callHierarchyProvider",
+            Self::CodeLens => "codeLensProvider",
+            Self::InlayHint => "inlayHintProvider",
+            Self::SemanticTokens => "semanticTokensProvider",
+        }
+    }
+}
 
 /// Capabilities advertised by a language server during initialize.
 #[derive(Clone, Debug)]
@@ -26,7 +151,15 @@ pub struct LspCapabilities {
     pub completion_all_commit_characters: Vec<String>,
     pub signature_help_trigger_characters: Vec<String>,
     pub signature_help_retrigger_characters: Vec<String>,
+    pub methods: BTreeSet<LspMethod>,
     pub server_info: Option<String>,
+}
+
+impl LspCapabilities {
+    /// Whether the server advertised the request surface.
+    pub fn supports(&self, method: LspMethod) -> bool {
+        self.methods.contains(&method)
+    }
 }
 
 #[derive(Debug)]
@@ -767,6 +900,23 @@ fn capability_strings(capabilities: Option<&Value>, pointer: &str) -> Vec<String
         .unwrap_or_default()
 }
 
+fn capability_methods(capabilities: Option<&Value>) -> BTreeSet<LspMethod> {
+    let mut methods = BTreeSet::new();
+    let Some(capabilities) = capabilities else {
+        return methods;
+    };
+    for method in LspMethod::ALL {
+        let present = match capabilities.get(method.capability_key()) {
+            Some(Value::Bool(value)) => *value,
+            None | Some(Value::Null) => false,
+            Some(_) => true,
+        };
+        if present {
+            methods.insert(*method);
+        }
+    }
+    methods
+}
 fn wait_initialize(
     client: &mut GatewayClient,
     root: &Path,
@@ -812,6 +962,7 @@ fn wait_initialize(
             let capabilities = data
                 .get("result")
                 .and_then(|result| result.get("capabilities"));
+            let methods = capability_methods(capabilities);
             let provider =
                 capabilities.and_then(|capabilities| capabilities.get("inlayHintProvider"));
             let inlay_hints = provider
@@ -856,6 +1007,7 @@ fn wait_initialize(
                 completion_all_commit_characters,
                 signature_help_trigger_characters,
                 signature_help_retrigger_characters,
+                methods,
                 server_info,
             });
         }
@@ -1197,5 +1349,30 @@ mod tests {
         }
         server.join().expect("server");
         let _ = std::fs::remove_file(&socket);
+    }
+
+    #[test]
+    fn capability_methods_parse_provider_shapes() {
+        let capabilities = json!({
+            "definitionProvider": true,
+            "hoverProvider": false,
+            "renameProvider": {"prepareProvider": true},
+            "semanticTokensProvider": {"legend": {"tokenTypes": ["keyword"]}},
+            "codeLensProvider": null
+        });
+        let methods = capability_methods(Some(&capabilities));
+        assert!(methods.contains(&LspMethod::Definition));
+        assert!(!methods.contains(&LspMethod::Hover));
+        assert!(methods.contains(&LspMethod::Rename));
+        assert!(methods.contains(&LspMethod::SemanticTokens));
+        assert!(!methods.contains(&LspMethod::CodeLens));
+    }
+
+    #[test]
+    fn lsp_method_round_trips_requests() {
+        for method in LspMethod::ALL {
+            assert_eq!(LspMethod::from_request(method.as_request()), Some(*method));
+        }
+        assert_eq!(LspMethod::from_request("workspace/executeCommand"), None);
     }
 }

@@ -411,6 +411,21 @@ impl Model {
 
     pub(crate) fn drain_effects(&mut self) {
         while let Some(queued) = self.config.effects.pop() {
+            if let Some(method) = crate::lsp_availability::effect_method(&queued.effect) {
+                let (target, external_format, cached_workspace) =
+                    crate::lsp_runtime::lsp_target(self, method);
+                if !self.language.lsp.method_available(
+                    target.as_ref(),
+                    method,
+                    external_format,
+                    cached_workspace,
+                ) {
+                    self.status.text =
+                        format!("E: LSP action unavailable: {}", method.as_request());
+                    self.file.dirty = true;
+                    continue;
+                }
+            }
             match queued.effect {
                 Effect::ExCommand { name, argument } => {
                     self.dispatch_ex(&name, &argument);

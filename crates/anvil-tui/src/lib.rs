@@ -53,6 +53,7 @@ use command_line::CommandCompletion;
 mod code_lens;
 mod inlay_hints;
 mod languages;
+mod lsp_availability;
 mod lsp_ui;
 mod modal;
 mod motion;

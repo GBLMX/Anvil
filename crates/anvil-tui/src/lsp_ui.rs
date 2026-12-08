@@ -246,6 +246,18 @@ impl Model {
     }
 
     pub(crate) fn request_signature_help(&mut self, trigger: Option<String>) {
+        let method = anvil_lsp_client::LspMethod::SignatureHelp;
+        let (target, external_format, cached_workspace) =
+            crate::lsp_runtime::lsp_target(self, method);
+        if !self.language.lsp.method_available(
+            target.as_ref(),
+            method,
+            external_format,
+            cached_workspace,
+        ) {
+            self.cancel_signature_help();
+            return;
+        }
         let is_retrigger = self.overlays.lsp_results.signature_help.is_some();
         self.cancel_completion();
         self.cancel_code_actions();
@@ -546,46 +558,6 @@ impl Model {
         });
         if self.send_lsp_request(LspRequestKind::Hover, "textDocument/hover", params) {
             self.status.text = "hover".to_owned();
-        }
-        self.file.dirty = true;
-    }
-
-    pub(crate) fn start_rename(&mut self) {
-        self.cancel_completion();
-        self.cancel_code_actions();
-        self.close_hover();
-        self.close_diagnostic_peek();
-        self.ui.input_mode = InputMode::Rename {
-            name: String::new(),
-        };
-        self.status.text = "rename symbol".to_owned();
-        self.file.dirty = true;
-    }
-
-    pub(crate) fn request_rename(&mut self, new_name: &str) {
-        if new_name.trim().is_empty() {
-            self.status.text = "E: empty rename".to_owned();
-            self.file.dirty = true;
-            return;
-        }
-        let Some(uri) = self
-            .session
-            .path
-            .as_ref()
-            .map(|path| anvil_lsp_client::file_uri(path))
-        else {
-            return;
-        };
-        let Some((line, character)) = self.lsp_position() else {
-            return;
-        };
-        let params = serde_json::json!({
-            "textDocument": {"uri": uri},
-            "position": {"line": line, "character": character},
-            "newName": new_name
-        });
-        if self.send_lsp_request(LspRequestKind::Rename, "textDocument/rename", params) {
-            self.status.text = "renaming".to_owned();
         }
         self.file.dirty = true;
     }

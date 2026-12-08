@@ -118,9 +118,28 @@ impl Model {
 
     fn open_command_palette_with(&mut self, mode: CommandPaletteMode) {
         let recents = self.overlays.command_palette_recents.clone();
+        let mut unavailable_lsp = std::collections::HashSet::new();
+        for spec in command::COMMANDS {
+            let id = spec.id.as_str();
+            if let Some(method) = crate::lsp_availability::command_method(id) {
+                let (target, external_format, cached_workspace) =
+                    crate::lsp_runtime::lsp_target(self, method);
+                if !self.language.lsp.method_available(
+                    target.as_ref(),
+                    method,
+                    external_format,
+                    cached_workspace,
+                ) {
+                    unavailable_lsp.insert(id);
+                }
+            }
+        }
         let mut items = command::COMMANDS
             .iter()
-            .filter(|spec| crate::keymap::executable_command(spec.id.as_str()))
+            .filter(|spec| {
+                crate::keymap::executable_command(spec.id.as_str())
+                    && !unavailable_lsp.contains(spec.id.as_str())
+            })
             .map(|spec| {
                 let mut contexts = Vec::new();
                 if spec.contexts.contains(&CommandContext::Normal) {

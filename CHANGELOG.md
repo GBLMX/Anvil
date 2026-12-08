@@ -7,6 +7,11 @@ post-`0.5.0` feature line.
 
 
 ## [Unreleased]
+### Added
+- LSP actions are gated by the active server's advertised capabilities;
+  unavailable key, palette, and Ex actions report one status line instead of
+  sending a request.
+
 
 ## [0.8.0] - 2026-12-08
 ### Added
