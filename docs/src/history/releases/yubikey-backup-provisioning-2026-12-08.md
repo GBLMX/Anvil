@@ -2,10 +2,10 @@
 
 Status: backup device provisioned; PIN, PUK, and management key are rotated. The
 management key is stored on the device and protected by PIN, so the device can
-be stored offline. The official key set and signing key IDs are implemented, and
-the local two-key offline signing ceremony passed 2026-12-08; CI-input handoff
-and verified publish remain pending. This record does not authorize a public
-release.
+be stored offline. The official key set and signing key IDs are implemented; the
+local two-key offline signing ceremony and the CI-input handoff/verified publish
+completed for `v0.8.0` on 2026-12-08. This record describes provisioning; it
+does not itself grant release authority.
 
 ## Device
 
@@ -71,7 +71,5 @@ ykman piv keys generate -m <management-key> -a ed25519 \
 
 ## Remaining release work
 
-- Wire the CI build → offline sign → verified publish handoff and verify build
-  provenance (ADR-0034).
 - Rehearse the continuity/rotation path; the backup key is not a routine signing
   key.

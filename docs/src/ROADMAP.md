@@ -4,15 +4,14 @@ This is a directional roadmap, not a release commitment. The detailed gates stay
 in `PROJECT_CHARTER.md`, `docs/src/history/plans/phase-0-7-plan.md`, and the ADRs.
 Canonical documentation map: [Documentation index](index.md).
 
-## 0.8.0 release candidate
+## 0.8.0 release
 
-The workspace version is **0.8.0**.
+The workspace version is **0.8.0**; `v0.8.0` was published on 2026-12-08 with a
+hardware-backed checksum signature and GitHub build provenance.
 
-- Do not create a public release tag or publish until production signing
-  custody and GitHub provenance are authorized.
-- The `0.8.0` changelog section records this candidate; post-candidate work
-  goes under `[Unreleased]`.
-- Follow [the release process](RELEASE.md) for the remaining release gates.
+- Post-release work goes under `[Unreleased]`; the `0.8.0` changelog section is
+  the release record.
+- Follow [the release process](RELEASE.md) for later releases.
 - `scripts/check-frozen-version.sh` fails CI on an accidental release-version
   mismatch.
 - Cycles, freezes, and synchronization follow
@@ -36,10 +35,10 @@ The workspace version is **0.8.0**.
 
 ## Remaining release gates
 
-P0/P1 items are complete. The local two-key signing ceremony and the CI-input
-handoff/verified publish workflow are landed; a live provenance-bearing release
-run remains. Accepted slices that are still unimplemented
-(ADR-0082–ADR-0085) and the deferred ADR-0078 are tracked in the
+P0/P1 items are complete. The 0.8.0 signing and publish gates are closed: the
+local two-key ceremony and the CI-input handoff/verified publish completed on
+2026-12-08, and the release is published. Accepted slices that are still
+unimplemented (ADR-0082–ADR-0085) and the deferred ADR-0078 are tracked in the
 [ADR index](adr/index.md) and do not redefine the candidate gates.
 
 Persistent undo is deferred by

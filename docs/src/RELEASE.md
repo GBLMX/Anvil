@@ -127,7 +127,7 @@ device is provisioned with rotated PIN and PUK and a PIN-protected management
 key; it can be stored offline
 ([provisioning record](history/releases/yubikey-backup-provisioning-2026-12-08.md)).
 The multi-key official key set and the local two-key offline signing ceremony
-are landed; the CI-input handoff and verified publish remain pending.
+are landed; the CI-input handoff and verified publish completed for `v0.8.0`.
 
 The scripted local flow is `scripts/release-yubikey.sh`. It builds the `full`
 layout, signs the plugin in slot `9c`, runs the lifecycle smoke, creates the

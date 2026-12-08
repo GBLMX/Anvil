@@ -29,7 +29,7 @@ it does not define feature content for any release.
 | 4 | `scripts/release-checklist.sh` wired into the tag build | Landed |
 | 5 | `Last reviewed` freshness for active and proposed plans in `docs-check` | Landed |
 | 6 | Run the first 0.x milestone under the 8-week timebox and record the outcome | Pending |
-| 7 | CI build → offline sign → verified publish handoff | Landed; live provenance run pending |
+| 7 | CI build → offline sign → verified publish handoff | Landed; v0.8.0 published 2026-12-08 |
 
 ## Gates
 

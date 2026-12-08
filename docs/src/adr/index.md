@@ -39,7 +39,7 @@ their decision sections.
 | [0031](0031-desktop-url-opener-module.md) | Desktop URL opener module | Accepted; initial URL-opener slice landed |
 | [0032](0032-language-tooling-service.md) | Language tooling service slot | Accepted; implemented |
 | [0033](0033-latex-language-provider.md) | LaTeX language provider | Accepted; provider and syntax highlighting landed |
-| [0034](0034-release-signing-authority.md) | Hardware-backed public-release signing; offline YubiKey flow | Accepted; partially implemented: internal CI signing, PIV packaging, backup YubiKey, multi-key official key set with signing key IDs, and a local two-key offline signing ceremony landed 2026-12-08; CI-input handoff and verified publish workflow landed 2026-12-08, live provenance run pending |
+| [0034](0034-release-signing-authority.md) | Hardware-backed public-release signing; offline YubiKey flow | Accepted; implemented 2026-12-08: internal CI signing, PIV packaging, backup YubiKey, multi-key official key set, local two-key offline ceremony, and CI-input handoff/verified publish for v0.8.0 |
 | [0035](0035-plugin-wit-seams.md) | Plugin WIT contract from editor seams | Proposed |
 | [0036](0036-typst-language-provider.md) | Typst language provider and feature-gated grammar | Accepted; implemented 2026-11-13 |
 | [0037](0037-kernel-api-baseline.md) | Kernel API baseline during internal polish | Accepted |

@@ -54,9 +54,16 @@ SHA256SUMS.sig      5e5b36ed04336910b3bb9a09bc5fc4a93230f14ed59587178e783d17ea04
   --expected-checksum-key-sha256 6e69831a…`: passed with plugin key `83db…` and
   checksum key `6e69…`.
 
+## Handoff outcome
+
+The tag build (`48075217443`) produced the CI inputs; the offline signer
+consumed them, and `Release publish` verified provenance and the signed assets
+before publishing [v0.8.0](https://github.com/GBLMX/Anvil/releases/tag/v0.8.0)
+on 2026-12-08. The publish job's final cleanup step failed on `--cleanup-tag`
+for the untagged offline draft; the release was already published and the draft
+was deleted. The cleanup is fixed in `132cfbd`.
+
 ## Remaining
 
-- The ceremony signed a locally rebuilt layout. The CI-input handoff and
-  verified publish workflow is landed; a live CI build run and GitHub
-  provenance verification remain pending.
-- No tag or artifact was published from the main worktree.
+- Later releases still require the continuity/rotation rehearsal before the
+  backup key is used for continuity.
