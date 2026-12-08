@@ -1,6 +1,6 @@
 # Known Issues and Resolved Bugs
 
-Status: BUG-001 through BUG-010 are resolved. This file is the regression
+Status: BUG-001 through BUG-011 are resolved. This file is the regression
 ledger plus current cross-cutting limitations; active implementation work is
 in the plans linked below.
 
@@ -36,6 +36,35 @@ in the plans linked below.
 
 
 ## Recently fixed bug
+
+### BUG-011: Dirty close cannot save after the gateway connection idles
+
+- Area: TUI close confirmation and gateway connection lifetime
+- Priority: High
+- Status: Fixed 2026-12-09. The fix was stranded on `save/ci-side-work`
+  (`17ae7b3`) and 0.8.0 shipped without it; this landing restores it and
+  bounds only pre-handshake connections.
+- Reproduction:
+  1. Open a modified buffer.
+  2. Run `:bd`, then wait more than five seconds at
+     `Save ... before closing? [Y/n/c]`.
+  3. Press `y` or `Y`.
+- Actual: the prompt stays and the buffer is not written. The hidden status is
+  `E: gateway frame failed: frame I/O failed (BrokenPipe)`. Any `:w` or `:wq`
+  after the same idle period fails the same way.
+- Cause: `go/internal/gateway/rpc.go` read each request under a five-second
+  deadline, so the gateway closed the idle connection; the TUI's next write
+  hit EPIPE.
+- Fix:
+  - `readFrameWhileIdle` waits without a deadline for the first frame byte,
+    then applies the frame timeout to the rest of that frame.
+  - A handshake timer closes connections that do not complete `session.hello`.
+  - `ConfirmClose` renders a save error next to the prompt.
+- Acceptance: `y` saves after an idle pause, `:w` writes after an idle pause,
+  and a client stalled mid-frame is still disconnected.
+- Verification:
+  - `go test -race ./go/internal/gateway` passes.
+  - `cargo test -p anvil-tui` passes the close-prompt and render tests.
 
 ### BUG-010: Background tabs lose syntax highlighting after idle
 

@@ -84,6 +84,39 @@ func startGatewayAt(t *testing.T, workspace string, permissions []string) string
 	return socket
 }
 
+func startGatewayWithConfig(t *testing.T, cfg Config) (*Server, string) {
+	t.Helper()
+	if cfg.SocketPath == "" {
+		cfg.SocketPath = filepath.Join(t.TempDir(), "gateway.sock")
+	}
+	if cfg.Workspace == "" {
+		cfg.Workspace = t.TempDir()
+	}
+	if cfg.PluginID == "" {
+		cfg.PluginID = "test-plugin"
+	}
+	if cfg.TokenSHA256 == ([32]byte{}) {
+		cfg.TokenSHA256 = sha256.Sum256([]byte(testToken))
+	}
+	server, err := Listen(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		_ = server.Serve(ctx)
+	}()
+	t.Cleanup(func() {
+		cancel()
+		_ = server.Close()
+		<-done
+		_ = os.Remove(cfg.SocketPath)
+	})
+	return server, cfg.SocketPath
+}
+
 func dialGateway(t *testing.T, socket string) net.Conn {
 	t.Helper()
 	conn, err := net.Dial("unix", socket)
@@ -929,5 +962,112 @@ func TestSysExecV2ForwardsStdin(t *testing.T) {
 	}
 	if result["stdout"] != "completion text" {
 		t.Fatalf("stdout = %q", result["stdout"])
+	}
+}
+
+func TestReadFrameWhileIdleWaitsIndefinitelyForNextFrame(t *testing.T) {
+	server, client := net.Pipe()
+	defer func() { _ = server.Close() }()
+	defer func() { _ = client.Close() }()
+	type result struct {
+		body []byte
+		err  error
+	}
+	done := make(chan result, 1)
+	go func() {
+		body, err := readFrameWhileIdle(server, 20*time.Millisecond)
+		done <- result{body: body, err: err}
+	}()
+	time.Sleep(100 * time.Millisecond)
+	want := []byte(`{"jsonrpc":"2.0","id":"1","method":"sys.stat","params":{}}`)
+	if err := writeFrame(client, want); err != nil {
+		t.Fatal(err)
+	}
+	got := <-done
+	if got.err != nil {
+		t.Fatalf("idle read failed: %v", got.err)
+	}
+	if string(got.body) != string(want) {
+		t.Fatalf("body = %q", got.body)
+	}
+}
+
+func TestReadFrameWhileIdleDropsStalledFrames(t *testing.T) {
+	server, client := net.Pipe()
+	defer func() { _ = server.Close() }()
+	defer func() { _ = client.Close() }()
+	done := make(chan error, 1)
+	go func() {
+		_, err := readFrameWhileIdle(server, 20*time.Millisecond)
+		done <- err
+	}()
+	if _, err := client.Write([]byte{0}); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case err := <-done:
+		netErr, ok := err.(net.Error)
+		if !ok || !netErr.Timeout() {
+			t.Fatalf("err = %v, want timeout", err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("stalled frame was not dropped")
+	}
+}
+
+func TestAuthenticatedIdleConnectionSurvives(t *testing.T) {
+	workspace := t.TempDir()
+	if err := os.WriteFile(filepath.Join(workspace, "file.txt"), []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	_, socket := startGatewayWithConfig(t, Config{
+		Workspace:        workspace,
+		Permissions:      []string{"fs.read:**"},
+		FrameReadTimeout: 50 * time.Millisecond,
+		HandshakeTimeout: 200 * time.Millisecond,
+	})
+	conn := dialGateway(t, socket)
+	if response := sendRequest(t, conn, "hello-1", "session.hello", helloRequestParams(testToken)); response.Error != nil {
+		t.Fatalf("handshake error: %+v", response.Error)
+	}
+	time.Sleep(250 * time.Millisecond)
+	response := sendRequest(t, conn, "stat-1", "sys.stat", map[string]any{"path": "file.txt"})
+	if response.Error != nil {
+		t.Fatalf("idle connection closed: %+v", response.Error)
+	}
+}
+
+func TestPreHandshakeIdleConnectionCloses(t *testing.T) {
+	_, socket := startGatewayWithConfig(t, Config{
+		FrameReadTimeout: 50 * time.Millisecond,
+		HandshakeTimeout: 50 * time.Millisecond,
+	})
+	conn := dialGateway(t, socket)
+	_ = conn.SetReadDeadline(time.Now().Add(2 * time.Second))
+	var buf [1]byte
+	_, err := conn.Read(buf[:])
+	if err == nil {
+		t.Fatal("pre-handshake connection did not close")
+	}
+	if netErr, ok := err.(net.Error); ok && netErr.Timeout() {
+		t.Fatalf("pre-handshake connection was not closed: %v", err)
+	}
+}
+
+func TestServerCloseUnblocksIdleConnection(t *testing.T) {
+	server, socket := startGatewayWithConfig(t, Config{})
+	conn := dialGateway(t, socket)
+	if response := sendRequest(t, conn, "hello-1", "session.hello", helloRequestParams(testToken)); response.Error != nil {
+		t.Fatalf("handshake error: %+v", response.Error)
+	}
+	_ = server.Close()
+	_ = conn.SetReadDeadline(time.Now().Add(time.Second))
+	var buf [1]byte
+	_, err := conn.Read(buf[:])
+	if err == nil {
+		t.Fatal("idle connection survived server close")
+	}
+	if netErr, ok := err.(net.Error); ok && netErr.Timeout() {
+		t.Fatalf("server close did not unblock idle connection: %v", err)
 	}
 }

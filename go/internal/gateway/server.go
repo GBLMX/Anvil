@@ -48,30 +48,35 @@ const (
 	maxConnections = 32
 	// maxFrameWriteTimeout bounds one framed write.
 	maxFrameWriteTimeout = 5 * time.Second
-	// maxFrameReadTimeout bounds one framed read without idling connections.
+	// maxFrameReadTimeout bounds the rest of a frame once it has started.
+	// Authenticated idle connections wait without a read deadline.
 	maxFrameReadTimeout = 5 * time.Second
+	// defaultHandshakeTimeout bounds the pre-auth session.hello round trip.
+	defaultHandshakeTimeout = 5 * time.Second
 )
 
 // Config is the minimum per-session gateway configuration.
 type Config struct {
-	SocketPath      string
-	Workspace       string
-	PluginID        string
-	Role            string
-	TokenSHA256     [32]byte
-	LSPTokenSHA256  [32]byte
-	Permissions     []string
-	ExecRunner      string
-	NoSandboxLSP    bool
-	ExecTimeout     time.Duration
-	MaxOutput       int
-	Fetcher         *fetch.Client
-	PackageFetcher  *fetch.Client
-	Store           *pkg.Store
-	TrustStorePath  string
-	DownloadWorkers int
-	DownloadQueue   int
-	CgroupRoot      string
+	SocketPath       string
+	Workspace        string
+	PluginID         string
+	Role             string
+	TokenSHA256      [32]byte
+	LSPTokenSHA256   [32]byte
+	Permissions      []string
+	ExecRunner       string
+	NoSandboxLSP     bool
+	ExecTimeout      time.Duration
+	FrameReadTimeout time.Duration
+	HandshakeTimeout time.Duration
+	MaxOutput        int
+	Fetcher          *fetch.Client
+	PackageFetcher   *fetch.Client
+	Store            *pkg.Store
+	TrustStorePath   string
+	DownloadWorkers  int
+	DownloadQueue    int
+	CgroupRoot       string
 }
 
 type pluginGrant struct {
@@ -92,6 +97,9 @@ type Server struct {
 	plugins   map[string]pluginGrant
 	cgroup    string
 	installer *installer
+	connMu    sync.Mutex
+	conns     map[net.Conn]struct{}
+	closed    bool
 }
 
 // Listen binds the gateway socket with mode 0600.
@@ -115,6 +123,12 @@ func Listen(cfg Config) (*Server, error) {
 	}
 	if cfg.ExecTimeout <= 0 {
 		cfg.ExecTimeout = 5 * time.Second
+	}
+	if cfg.FrameReadTimeout <= 0 {
+		cfg.FrameReadTimeout = maxFrameReadTimeout
+	}
+	if cfg.HandshakeTimeout <= 0 {
+		cfg.HandshakeTimeout = defaultHandshakeTimeout
 	}
 	if cfg.MaxOutput <= 0 {
 		cfg.MaxOutput = execrunner.DefaultMaxOutput
@@ -155,6 +169,7 @@ func Listen(cfg Config) (*Server, error) {
 		installer: newInstaller(cfg),
 		root:      root,
 		plugins:   map[string]pluginGrant{},
+		conns:     map[net.Conn]struct{}{},
 		cgroup:    cgroupPath,
 	}, nil
 }
@@ -165,8 +180,19 @@ func (s *Server) Addr() string {
 }
 
 func (s *Server) Close() error {
+	s.connMu.Lock()
+	s.closed = true
+	conns := make([]net.Conn, 0, len(s.conns))
+	for conn := range s.conns {
+		conns = append(conns, conn)
+		delete(s.conns, conn)
+	}
+	s.connMu.Unlock()
 	err := s.listener.Close()
 	_ = os.Remove(s.cfg.SocketPath)
+	for _, conn := range conns {
+		_ = conn.Close()
+	}
 	if s.root != nil {
 		_ = s.root.Close()
 	}
@@ -175,6 +201,27 @@ func (s *Server) Close() error {
 		_ = os.Remove(s.cgroup)
 	}
 	return err
+}
+
+// registerConn tracks one accepted connection so Close can unblock idle
+// readers. It returns false when the server is already closing.
+func (s *Server) registerConn(conn net.Conn) bool {
+	s.connMu.Lock()
+	defer s.connMu.Unlock()
+	if s.closed {
+		return false
+	}
+	if s.conns == nil {
+		s.conns = map[net.Conn]struct{}{}
+	}
+	s.conns[conn] = struct{}{}
+	return true
+}
+
+func (s *Server) unregisterConn(conn net.Conn) {
+	s.connMu.Lock()
+	delete(s.conns, conn)
+	s.connMu.Unlock()
 }
 
 // Serve accepts connections until the context is cancelled or the listener is
@@ -194,6 +241,10 @@ func (s *Server) Serve(ctx context.Context) error {
 			}
 			return err
 		}
+		if !s.registerConn(conn) {
+			_ = conn.Close()
+			continue
+		}
 		select {
 		case slots <- struct{}{}:
 			go func(conn net.Conn) {
@@ -201,6 +252,7 @@ func (s *Server) Serve(ctx context.Context) error {
 				s.handle(ctx, conn)
 			}(conn)
 		default:
+			s.unregisterConn(conn)
 			_ = conn.Close()
 		}
 	}
@@ -228,21 +280,22 @@ type rpcError struct {
 }
 
 type connectionState struct {
-	mu            sync.Mutex
-	handshaken    bool
-	isEditor      bool
-	lspAuthorized bool
-	pluginID      string
-	sessionID     string
-	permissions   []string
-	writesMu      sync.Mutex
-	writes        map[string]*pendingWrite
-	conn          net.Conn
-	writeMu       *sync.Mutex
-	lspMu         sync.Mutex
-	lsp           *lsp.Manager
-	watchMu       sync.Mutex
-	watch         *fswatch.Watcher
+	mu             sync.Mutex
+	handshaken     bool
+	handshakeTimer *time.Timer
+	isEditor       bool
+	lspAuthorized  bool
+	pluginID       string
+	sessionID      string
+	permissions    []string
+	writesMu       sync.Mutex
+	writes         map[string]*pendingWrite
+	conn           net.Conn
+	writeMu        *sync.Mutex
+	lspMu          sync.Mutex
+	lsp            *lsp.Manager
+	watchMu        sync.Mutex
+	watch          *fswatch.Watcher
 }
 
 func (state *connectionState) stopLSP() {
@@ -388,6 +441,10 @@ func readFrame(reader io.Reader) ([]byte, error) {
 	if _, err := io.ReadFull(reader, header[:]); err != nil {
 		return nil, err
 	}
+	return readFrameBody(reader, header)
+}
+
+func readFrameBody(reader io.Reader, header [4]byte) ([]byte, error) {
 	length := int(header[0])<<24 | int(header[1])<<16 | int(header[2])<<8 | int(header[3])
 	if length == 0 || length > MaxFrameLen {
 		return nil, errors.New("invalid frame length")
@@ -404,6 +461,22 @@ func readFrameWithDeadline(conn net.Conn, timeout time.Duration) ([]byte, error)
 	body, err := readFrame(conn)
 	_ = conn.SetReadDeadline(time.Time{})
 	return body, err
+}
+
+// readFrameWhileIdle waits indefinitely for the first byte of the next frame,
+// then bounds the rest of that frame by timeout. Authenticated idle sessions
+// stay connected; a client stalled mid-frame is dropped.
+func readFrameWhileIdle(conn net.Conn, timeout time.Duration) ([]byte, error) {
+	var header [4]byte
+	if _, err := io.ReadFull(conn, header[:1]); err != nil {
+		return nil, err
+	}
+	_ = conn.SetReadDeadline(time.Now().Add(timeout))
+	defer func() { _ = conn.SetReadDeadline(time.Time{}) }()
+	if _, err := io.ReadFull(conn, header[1:]); err != nil {
+		return nil, err
+	}
+	return readFrameBody(conn, header)
 }
 
 func writeFrame(writer io.Writer, body []byte) error {

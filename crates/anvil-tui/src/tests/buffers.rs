@@ -658,6 +658,28 @@ fn closing_modified_buffer_can_save_or_discard() {
 }
 
 #[test]
+fn closing_modified_buffer_from_file_tree_prompt_saves_on_y() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let path = dir.path().join("file.txt");
+    fs::write(&path, "file").expect("write");
+    let mut model = Model::open(&path).expect("open");
+    model.insert_text("X");
+    model.workspace.tree.visible = true;
+    model.ui.focus.tree = true;
+
+    command(&mut model, "bd");
+    assert!(matches!(
+        model.ui.input_mode,
+        InputMode::ConfirmClose { index: 0 }
+    ));
+    handle_event(&mut model, key(KeyCode::Char('y')));
+
+    assert_eq!(fs::read_to_string(&path).expect("read"), "Xfile");
+    assert!(matches!(model.ui.input_mode, InputMode::Normal));
+    assert!(model.buffers.entries.is_empty());
+}
+
+#[test]
 fn invalid_save_index_keeps_close_confirmation_open() {
     let dir = tempfile::tempdir().expect("tempdir");
     let mut model = Model::new(EditorState::from_text("dirty"), None);

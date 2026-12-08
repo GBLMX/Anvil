@@ -93,11 +93,15 @@ pub fn view(model: &Model, frame: &mut Frame) {
             theme::accent(),
             format!("{}>{directory}", if *copy { "copy" } else { "move" }),
         ),
-        InputMode::ConfirmClose { index } => (
-            " CLS ",
-            theme::warning(),
-            format!("Save {} before closing? [Y/n/c]", model.buffer_name(*index)),
-        ),
+        InputMode::ConfirmClose { index } => {
+            let prompt = format!("Save {} before closing? [Y/n/c]", model.buffer_name(*index));
+            let text = if model.status.text.starts_with("E: ") {
+                format!("{prompt} | {}", model.status.text)
+            } else {
+                prompt
+            };
+            (" CLS ", theme::warning(), text)
+        }
         InputMode::ConfirmReload { path } => (
             " REL ",
             theme::warning(),

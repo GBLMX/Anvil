@@ -11,6 +11,7 @@ import (
 	"os"
 	"strings"
 	"sync"
+	"time"
 )
 
 type helloParams struct {
@@ -30,6 +31,7 @@ type pluginRevokeParams struct {
 }
 
 func (s *Server) handle(serverCtx context.Context, conn net.Conn) {
+	defer s.unregisterConn(conn)
 	defer conn.Close()
 	uid, err := peerUID(conn)
 	if err != nil || uid != uint32(os.Getuid()) {
@@ -44,13 +46,31 @@ func (s *Server) handle(serverCtx context.Context, conn net.Conn) {
 		conn:        conn,
 		writeMu:     &writeMu,
 	}
+	frameTimeout := s.cfg.FrameReadTimeout
+	if frameTimeout <= 0 {
+		frameTimeout = maxFrameReadTimeout
+	}
+	handshakeTimeout := s.cfg.HandshakeTimeout
+	if handshakeTimeout <= 0 {
+		handshakeTimeout = defaultHandshakeTimeout
+	}
+	handshakeTimer := time.AfterFunc(handshakeTimeout, func() {
+		state.mu.Lock()
+		handshaken := state.handshaken
+		state.mu.Unlock()
+		if !handshaken {
+			_ = conn.Close()
+		}
+	})
+	state.handshakeTimer = handshakeTimer
+	defer handshakeTimer.Stop()
 	defer state.abortWrites()
 	defer state.stopLSP()
 	defer state.stopWatch()
 	var requests sync.WaitGroup
 	requestSlots := make(chan struct{}, maxConcurrentRequests)
 	for {
-		body, err := readFrameWithDeadline(conn, maxFrameReadTimeout)
+		body, err := readFrameWhileIdle(conn, frameTimeout)
 		if err != nil {
 			cancel()
 			break
@@ -75,7 +95,7 @@ func (s *Server) handle(serverCtx context.Context, conn net.Conn) {
 		if req.Method == "sys.write_file" {
 			var params writeParams
 			if json.Unmarshal(req.Params, &params) == nil && params.Binary {
-				data, err := readFrameWithDeadline(conn, maxFrameReadTimeout)
+				data, err := readFrameWithDeadline(conn, frameTimeout)
 				if err != nil {
 					cancel()
 					break
@@ -230,6 +250,9 @@ func (s *Server) hello(req request, state *connectionState) (any, *rpcError) {
 		state.permissions = append([]string{}, grant.Permissions...)
 	}
 	state.handshaken = true
+	if state.handshakeTimer != nil {
+		state.handshakeTimer.Stop()
+	}
 	state.sessionID = randomID()
 	pluginID := s.cfg.PluginID
 	if state.pluginID != "" {

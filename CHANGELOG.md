@@ -15,6 +15,13 @@ post-`0.5.0` feature line.
   diagnostics display, and code lens; state is session-only and shared by split
   views.
 
+### Fixed
+- The gateway keeps authenticated connections alive across idle periods, so
+  the first `:w`, `:wq`, or close-confirmation save after a pause no longer
+  fails with a broken pipe; a failed save during close confirmation is now
+  shown instead of hidden behind the prompt. Pre-handshake connections still
+  time out, and a frame that starts but stalls is still dropped.
+
 
 ## [0.8.0] - 2026-12-08
 ### Added

@@ -805,3 +805,23 @@ fn completion_markdown_styles_code_and_headings() {
         .expect("inline code span");
     assert_eq!(code.style.bg, Some(theme::surface()));
 }
+
+#[test]
+fn close_prompt_shows_save_error() {
+    let mut model = Model::new(EditorState::from_text("dirty"), None);
+    model.start_page.welcome = false;
+    model.ui.input_mode = InputMode::ConfirmClose { index: 0 };
+    model.status.text = "E: gateway frame failed: frame I/O failed (BrokenPipe)".to_owned();
+    let backend = TestBackend::new(120, 10);
+    let mut terminal = Terminal::new(backend).expect("terminal");
+    terminal.draw(|frame| view(&model, frame)).expect("draw");
+    let rendered = terminal
+        .backend()
+        .buffer()
+        .content()
+        .iter()
+        .map(|cell| cell.symbol())
+        .collect::<String>();
+    assert!(rendered.contains("before closing?"), "{rendered}");
+    assert!(rendered.contains("BrokenPipe"), "{rendered}");
+}
