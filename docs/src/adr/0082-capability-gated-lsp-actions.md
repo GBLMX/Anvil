@@ -1,6 +1,6 @@
 # ADR-0082: Capability-Gated LSP Actions and Buffer-Local Presentation Toggles
 
-- Status: Accepted; implemented 2026-12-09: capability-derived availability and session-only buffer presentation toggles
+- Status: Accepted; implemented 2026-12-08: capability-derived availability and session-only buffer presentation toggles
 - Version: 1.2.0
 - Date: 2026-12-08
 - Owner: @GBLMX
