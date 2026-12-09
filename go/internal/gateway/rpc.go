@@ -140,6 +140,14 @@ func (s *Server) handle(serverCtx context.Context, conn net.Conn) {
 }
 
 func (s *Server) dispatch(ctx context.Context, req request, state *connectionState) (any, *rpcError) {
+	if req.Method != "session.hello" {
+		state.mu.Lock()
+		handshaken := state.handshaken
+		state.mu.Unlock()
+		if !handshaken {
+			return nil, &rpcError{Code: -32003, Message: "session required"}
+		}
+	}
 	switch req.Method {
 	case "sys.read_file":
 		return s.readFile(req, state)
@@ -254,6 +262,7 @@ func (s *Server) hello(req request, state *connectionState) (any, *rpcError) {
 			return nil, &rpcError{Code: -32001, Message: "unauthorized"}
 		}
 		state.pluginID = grant.ID
+		state.pluginGeneration = grant.Generation
 		state.permissions = append([]string{}, grant.Permissions...)
 	}
 	state.handshaken = true
@@ -339,6 +348,8 @@ func (s *Server) registerPlugin(req request, state *connectionState) (any, *rpcE
 			return nil, &rpcError{Code: -32009, Message: "token already registered"}
 		}
 	}
+	s.pluginSeq++
+	grant.Generation = s.pluginSeq
 	s.plugins[pluginID] = grant
 	return map[string]any{
 		"plugin_id":  pluginID,

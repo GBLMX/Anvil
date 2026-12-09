@@ -85,6 +85,7 @@ type pluginGrant struct {
 	TokenSHA256 [32]byte
 	Permissions []string
 	Handshaken  bool
+	Generation  uint64
 }
 
 // Server accepts framed JSON-RPC connections on a Unix socket.
@@ -96,6 +97,7 @@ type Server struct {
 	tokenUsed bool
 	pluginMu  sync.Mutex
 	plugins   map[string]pluginGrant
+	pluginSeq uint64
 	cgroup    string
 	installer *installer
 	connMu    sync.Mutex
@@ -296,6 +298,7 @@ type connectionState struct {
 	lspAuthorized    bool
 	workerAuthorized bool
 	pluginID         string
+	pluginGeneration uint64
 	sessionID        string
 	permissions      []string
 	writesMu         sync.Mutex
@@ -344,7 +347,7 @@ func (s *Server) effectivePermissions(state *connectionState) []string {
 	s.pluginMu.Lock()
 	defer s.pluginMu.Unlock()
 	grant, ok := s.plugins[state.pluginID]
-	if !ok {
+	if !ok || grant.Generation != state.pluginGeneration {
 		return nil
 	}
 	return grant.Permissions

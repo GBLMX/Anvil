@@ -236,6 +236,45 @@ func TestPluginRegistrationAndRevoke(t *testing.T) {
 	if response := sendRequest(t, second, "hello-revoked", "session.hello", helloRequestParams(pluginToken)); response.Error == nil {
 		t.Fatal("revoked plugin re-handshaked")
 	}
+
+	newToken := strings.Repeat("q", 32)
+	newHash := sha256.Sum256([]byte(newToken))
+	registerNew := sendRequest(t, editor, "register-2", "plugin.register", map[string]any{
+		"plugin_id":    "demo",
+		"token_sha256": hex.EncodeToString(newHash[:]),
+		"permissions":  []string{"fs.read:**"},
+	})
+	if registerNew.Error != nil {
+		t.Fatalf("re-register: %+v", registerNew.Error)
+	}
+	if response := sendRequest(t, plugin, "plugin-read-after-register", "sys.read_dir", map[string]any{"path": "."}); response.Error == nil {
+		t.Fatal("old plugin connection inherited the new grant")
+	}
+	newPlugin := dialGateway(t, socket)
+	if response := sendRequest(t, newPlugin, "hello-new", "session.hello", helloRequestParams(newToken)); response.Error != nil {
+		t.Fatalf("new plugin handshake: %+v", response.Error)
+	}
+	if response := sendRequest(t, newPlugin, "new-read", "sys.read_dir", map[string]any{"path": "."}); response.Error != nil {
+		t.Fatalf("new plugin read: %+v", response.Error)
+	}
+}
+
+func TestPreHandshakeMethodsRequireSession(t *testing.T) {
+	socket := startGatewayAt(t, t.TempDir(), nil)
+	conn := dialGateway(t, socket)
+	for _, method := range []string{
+		"sys.read_dir",
+		"lsp.send",
+		"lsp.stop",
+		"sys.watch_start",
+		"sys.watch_status",
+		"sys.watch_stop",
+	} {
+		response := sendRequest(t, conn, method, method, map[string]any{})
+		if response.Error == nil || response.Error.Code != -32003 {
+			t.Fatalf("%s pre-handshake error = %+v, want session required", method, response.Error)
+		}
+	}
 }
 
 func TestSessionCgroupLifecycle(t *testing.T) {
