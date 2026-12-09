@@ -627,7 +627,7 @@ mod tests {
         assert!(STANDARD.usage.contains("Space f"));
         assert!(STANDARD.usage.contains("previews"));
         assert!(STANDARD.usage.contains("ANVIL_GATEWAY"));
-        assert!(USAGE.contains("Deprecated: per-setting"));
+        assert!(USAGE.contains("Removed/ignored: per-setting"));
         assert!(USAGE.contains("ANVIL_SETTINGS"));
         assert!(USAGE.contains("Space b"));
     }

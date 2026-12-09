@@ -38,8 +38,8 @@ worker owns process startup, gateway access, and lifecycle.
 
 Root markers: `typst.toml`, `.git`.
 
-`ANVIL_LSP_TYPST` may override the tool path. Otherwise the provider returns
-`tinymist`, resolved through the existing LSP startup path.
+The provider returns `tinymist`, resolved through the existing LSP startup path.
+An explicit `[lsp.profiles]` or `[lsp.commands]` entry can select another tool.
 
 ### 3. Syntax highlighting
 

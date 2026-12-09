@@ -177,8 +177,8 @@ configuration implementation. It calls the same
 The shared read-only values are:
 
 - workspace root: CLI `--workspace`, otherwise the opened file's parent/cwd;
-- settings: user file, trusted project `.anvil.toml`, then environment
-  overrides; an explicit `ANVIL_SETTINGS` replaces the project layer;
+- settings: user file and trusted project `.anvil.toml`; an explicit
+  `ANVIL_SETTINGS` replaces the project layer;
 - theme: the settings choice, with `ANVIL_THEME` as the startup override;
 - keymap: `keymap.toml`, parsed by the TUI adapter.
 

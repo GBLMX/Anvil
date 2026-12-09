@@ -1,7 +1,7 @@
 # ADR-0048: Per-root language tooling and LSP workspace configuration
 
 - Status: Accepted; implemented 2026-11-16
-- Version: 1.1.0
+- Version: 1.2.0
 - Date: 2026-11-16
 - Supersedes: ADR-0025 §5 "LSP is primary-root-only for now" clause only
 - Superseded by:
@@ -216,7 +216,8 @@ Supported profile fields:
 
 Resolution order:
 
-1. built-in catalog and existing `ANVIL_LSP_*` executable fallback;
+1. built-in catalog (language-server environment overrides were removed by
+   ADR-0075);
 2. user `[lsp.commands]` and `[lsp.settings]` defaults;
 3. user root profile for the exact canonical root and language id.
 

@@ -1,6 +1,5 @@
 //! LaTeX/BibTeX language-tooling provider.
 
-use std::env;
 use std::path::Path;
 
 use anvil_module::language::{LanguageServerSpec, LanguageToolingService};
@@ -43,10 +42,7 @@ impl LanguageToolingService for LatexToolingService {
             .unwrap_or_default()
             .to_ascii_lowercase();
         let (language_id, root_markers) = Self::server_for_extension(&extension)?;
-        let tool = env::var_os("ANVIL_LSP_LATEX")
-            .filter(|value| !value.is_empty())
-            .map(|value| value.to_string_lossy().into_owned())
-            .unwrap_or_else(|| "texlab".to_owned());
+        let tool = "texlab".to_owned();
         Some(LanguageServerSpec {
             tool,
             args: Vec::new(),

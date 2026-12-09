@@ -102,7 +102,7 @@ daemon or per-file thread.
   request per event.
 - Clean buffer reloads resynchronize the active LSP document. External deletion
   sends `textDocument/didClose` before marking the buffer missing.
-- `editor.file_watching=false` or `ANVIL_EDITOR_FILE_WATCHING=0` clears both
-  watch sets and stops polling. The setting is available in `:settings`.
+- `editor.file_watching=false` clears both watch sets and stops polling. The
+  setting is available in `:settings`.
 - The event queue remains the bounded `TaskGroup` queue; a full queue reports
   `Oversized`/backpressure instead of growing without limit.

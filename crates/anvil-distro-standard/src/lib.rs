@@ -41,7 +41,7 @@ Environment:
   ANVIL_SYNCHRONIZED_OUTPUT  Disable synchronized frame output with 0
   ANVIL_OSC52            Enable OSC 52 clipboard write fallback with 1
   ANVIL_SETTINGS         Explicit settings.toml path
-  Deprecated: per-setting ANVIL_EDITOR_*, ANVIL_COMPLETION_*, ANVIL_SEARCH_*,
+  Removed/ignored: per-setting ANVIL_EDITOR_*, ANVIL_COMPLETION_*, ANVIL_SEARCH_*,
   ANVIL_LSP[_<LANG>], and ANVIL_KEYMAP_PRESET; move values to settings.toml,
   languages.toml, or keymap.toml.
   ANVIL_BUNDLED_PLUGIN_DIR  Explicit bundled official plugin directory

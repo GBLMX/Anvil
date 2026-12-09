@@ -1,4 +1,4 @@
-//! Typed settings registry with explicit defaults, file, and environment layers.
+//! Typed settings registry with explicit defaults, file layers, and presentation overrides.
 
 use crate::theme::{self, Choice};
 use serde::Deserialize;
@@ -17,24 +17,8 @@ pub(crate) const DEFAULT_SIDEBAR_PERCENT: u16 = 20;
 pub(crate) const MIN_SIDEBAR_PERCENT: u16 = 10;
 pub(crate) const MAX_SIDEBAR_PERCENT: u16 = 40;
 
-const ENV_SCROLL_MARGIN: &str = "ANVIL_EDITOR_SCROLL_MARGIN";
-const ENV_AUTO_SAVE: &str = "ANVIL_EDITOR_AUTO_SAVE";
-const ENV_SOFT_WRAP: &str = "ANVIL_EDITOR_SOFT_WRAP";
-const ENV_FORMAT_ON_SAVE: &str = "ANVIL_EDITOR_FORMAT_ON_SAVE";
-const ENV_FILE_WATCHING: &str = "ANVIL_EDITOR_FILE_WATCHING";
-const ENV_MAX_BUFFERS: &str = "ANVIL_EDITOR_MAX_BUFFERS";
-const ENV_SIDEBAR_PERCENT: &str = "ANVIL_EDITOR_SIDEBAR_PERCENT";
-const ENV_SEARCH_CASE_SENSITIVE: &str = "ANVIL_SEARCH_CASE_SENSITIVE";
-const ENV_INLAY_HINTS: &str = "ANVIL_LSP_INLAY_HINTS";
 const ENV_REDUCED_MOTION: &str = "ANVIL_REDUCED_MOTION";
 const ENV_HIGH_CONTRAST: &str = "ANVIL_HIGH_CONTRAST";
-const ENV_AUTO_BRACKETS: &str = "ANVIL_COMPLETION_AUTO_BRACKETS";
-const ENV_AUTO_POPUP: &str = "ANVIL_COMPLETION_AUTO_POPUP";
-const ENV_POPUP_DELAY_MS: &str = "ANVIL_COMPLETION_POPUP_DELAY_MS";
-const ENV_POPUP_TRIGGER_LEN: &str = "ANVIL_COMPLETION_POPUP_TRIGGER_LEN";
-const ENV_POPUP_IN_COMMENTS: &str = "ANVIL_COMPLETION_POPUP_IN_COMMENTS";
-const ENV_POPUP_IN_STRINGS: &str = "ANVIL_COMPLETION_POPUP_IN_STRINGS";
-const ENV_INLINE_COMPLETION: &str = "ANVIL_COMPLETION_INLINE_COMPLETION";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct EditorSettings {
@@ -263,16 +247,6 @@ impl crate::Model {
                 effective.format_on_save = value;
             }
         }
-        if let Ok(value) = std::env::var(ENV_SOFT_WRAP)
-            && let Ok(value) = parse_bool(ENV_SOFT_WRAP, &value)
-        {
-            effective.soft_wrap = value;
-        }
-        if let Ok(value) = std::env::var(ENV_FORMAT_ON_SAVE)
-            && let Ok(value) = parse_bool(ENV_FORMAT_ON_SAVE, &value)
-        {
-            effective.format_on_save = value;
-        }
         cache.initialized = true;
         cache.path = path.map(Path::to_path_buf);
         cache.global_soft_wrap = global_soft_wrap;
@@ -323,7 +297,6 @@ pub(crate) enum SettingScope {
 pub(crate) struct SettingDef {
     pub(crate) key: SettingsKey,
     pub(crate) path: &'static str,
-    pub(crate) env: Option<&'static str>,
     pub(crate) kind: SettingKind,
     pub(crate) label: &'static str,
     pub(crate) description: &'static str,
@@ -495,7 +468,6 @@ pub(crate) const SETTINGS: &[SettingDef] = &[
     SettingDef {
         key: SettingsKey::ScrollMargin,
         path: "editor.scroll_margin",
-        env: Some(ENV_SCROLL_MARGIN),
         kind: SettingKind::Integer { min: 0, max: 16 },
         label: "editor.scroll_margin",
         description: "Lines kept visible around the cursor before scrolling.",
@@ -505,7 +477,6 @@ pub(crate) const SETTINGS: &[SettingDef] = &[
     SettingDef {
         key: SettingsKey::AutoSave,
         path: "editor.auto_save",
-        env: Some(ENV_AUTO_SAVE),
         kind: SettingKind::Bool,
         label: "editor.auto_save",
         description: "Save the active buffer when focus moves to another surface.",
@@ -515,7 +486,6 @@ pub(crate) const SETTINGS: &[SettingDef] = &[
     SettingDef {
         key: SettingsKey::SoftWrap,
         path: "editor.soft_wrap",
-        env: Some(ENV_SOFT_WRAP),
         kind: SettingKind::Bool,
         label: "editor.soft_wrap",
         description: "Wrap long lines to the pane width and scroll by display row.",
@@ -525,7 +495,6 @@ pub(crate) const SETTINGS: &[SettingDef] = &[
     SettingDef {
         key: SettingsKey::FormatOnSave,
         path: "editor.format_on_save",
-        env: Some(ENV_FORMAT_ON_SAVE),
         kind: SettingKind::Bool,
         label: "editor.format_on_save",
         description: "Run LSP formatting after a successful write.",
@@ -535,7 +504,6 @@ pub(crate) const SETTINGS: &[SettingDef] = &[
     SettingDef {
         key: SettingsKey::MaxBuffers,
         path: "editor.max_buffers",
-        env: Some(ENV_MAX_BUFFERS),
         kind: SettingKind::Integer { min: 1, max: 99 },
         label: "editor.max_buffers",
         description: "Maximum foreground buffers; Alt-1..9 still select the first nine.",
@@ -545,7 +513,6 @@ pub(crate) const SETTINGS: &[SettingDef] = &[
     SettingDef {
         key: SettingsKey::SidebarPercent,
         path: "editor.sidebar_percent",
-        env: Some(ENV_SIDEBAR_PERCENT),
         kind: SettingKind::Integer { min: 10, max: 40 },
         label: "editor.sidebar_percent",
         description: "Sidebar width as a percentage of the terminal.",
@@ -555,7 +522,6 @@ pub(crate) const SETTINGS: &[SettingDef] = &[
     SettingDef {
         key: SettingsKey::CaseSensitive,
         path: "search.case_sensitive",
-        env: Some(ENV_SEARCH_CASE_SENSITIVE),
         kind: SettingKind::Bool,
         label: "search.case_sensitive",
         description: "Use case-sensitive matching for `/` and project search.",
@@ -565,7 +531,6 @@ pub(crate) const SETTINGS: &[SettingDef] = &[
     SettingDef {
         key: SettingsKey::InlayHints,
         path: "lsp.inlay_hints",
-        env: Some(ENV_INLAY_HINTS),
         kind: SettingKind::Bool,
         label: "lsp.inlay_hints",
         description: "Request and render language-server inlay hints.",
@@ -575,7 +540,6 @@ pub(crate) const SETTINGS: &[SettingDef] = &[
     SettingDef {
         key: SettingsKey::AutoBrackets,
         path: "completion.auto_brackets",
-        env: Some(ENV_AUTO_BRACKETS),
         kind: SettingKind::Bool,
         label: "completion.auto_brackets",
         description: "Insert () after function, method, and constructor completions that omit it.",
@@ -585,7 +549,6 @@ pub(crate) const SETTINGS: &[SettingDef] = &[
     SettingDef {
         key: SettingsKey::AutoPopup,
         path: "completion.auto_popup",
-        env: Some(ENV_AUTO_POPUP),
         kind: SettingKind::Bool,
         label: "completion.auto_popup",
         description: "Show keyword completion after the configured idle delay.",
@@ -595,7 +558,6 @@ pub(crate) const SETTINGS: &[SettingDef] = &[
     SettingDef {
         key: SettingsKey::PopupDelay,
         path: "completion.popup_delay_ms",
-        env: Some(ENV_POPUP_DELAY_MS),
         kind: SettingKind::Integer { min: 0, max: 1000 },
         label: "completion.popup_delay_ms",
         description: "Idle delay before keyword completion opens.",
@@ -605,7 +567,6 @@ pub(crate) const SETTINGS: &[SettingDef] = &[
     SettingDef {
         key: SettingsKey::PopupTriggerLen,
         path: "completion.popup_trigger_len",
-        env: Some(ENV_POPUP_TRIGGER_LEN),
         kind: SettingKind::Integer { min: 1, max: 10 },
         label: "completion.popup_trigger_len",
         description: "Word characters required before keyword completion opens.",
@@ -615,7 +576,6 @@ pub(crate) const SETTINGS: &[SettingDef] = &[
     SettingDef {
         key: SettingsKey::PopupInComments,
         path: "completion.popup_in_comments",
-        env: Some(ENV_POPUP_IN_COMMENTS),
         kind: SettingKind::Bool,
         label: "completion.popup_in_comments",
         description: "Allow keyword completion inside comments.",
@@ -625,7 +585,6 @@ pub(crate) const SETTINGS: &[SettingDef] = &[
     SettingDef {
         key: SettingsKey::PopupInStrings,
         path: "completion.popup_in_strings",
-        env: Some(ENV_POPUP_IN_STRINGS),
         kind: SettingKind::Bool,
         label: "completion.popup_in_strings",
         description: "Allow keyword completion inside strings.",
@@ -635,7 +594,6 @@ pub(crate) const SETTINGS: &[SettingDef] = &[
     SettingDef {
         key: SettingsKey::InlineCompletion,
         path: "completion.inline_completion",
-        env: Some(ENV_INLINE_COMPLETION),
         kind: SettingKind::Bool,
         label: "completion.inline_completion",
         description: "Request inline (ghost-text) completion after the idle delay.",
@@ -645,7 +603,6 @@ pub(crate) const SETTINGS: &[SettingDef] = &[
     SettingDef {
         key: SettingsKey::ReducedMotion,
         path: "ui.reduced_motion",
-        env: Some(ENV_REDUCED_MOTION),
         kind: SettingKind::Bool,
         label: "ui.reduced_motion",
         description: "Freeze spinners and avoid continuous animation.",
@@ -655,7 +612,6 @@ pub(crate) const SETTINGS: &[SettingDef] = &[
     SettingDef {
         key: SettingsKey::HighContrast,
         path: "ui.high_contrast",
-        env: Some(ENV_HIGH_CONTRAST),
         kind: SettingKind::Bool,
         label: "ui.high_contrast",
         description: "Increase text, muted, and border contrast for the active theme.",
@@ -665,7 +621,6 @@ pub(crate) const SETTINGS: &[SettingDef] = &[
     SettingDef {
         key: SettingsKey::FileWatching,
         path: "editor.file_watching",
-        env: Some(ENV_FILE_WATCHING),
         kind: SettingKind::Bool,
         label: "editor.file_watching",
         description: "Reload buffers, tree, Git, and LSP state on external changes.",
@@ -675,7 +630,6 @@ pub(crate) const SETTINGS: &[SettingDef] = &[
     SettingDef {
         key: SettingsKey::Theme,
         path: "theme.name",
-        env: None,
         kind: SettingKind::Theme,
         label: "theme.name",
         description: "Select the semantic palette used by the TUI.",
@@ -1564,15 +1518,14 @@ fn load_from_layers_with_ignored(
         parse(&merged.to_string()).map_err(|error| format!("{names}: {error}"))?
     };
     let get_env = |name: &str| std::env::var(name).ok();
-    let (settings, env_warnings) = apply_env(settings, get_env);
-    warnings.extend(env_warnings);
+    let (settings, presentation_warnings) = apply_presentation_env(settings, get_env);
+    warnings.extend(presentation_warnings);
     let inherited = if has_project {
         parse(&inherited_doc.to_string()).map_err(|error| format!("project settings: {error}"))?
     } else {
         Settings::default()
     };
-    let (inherited, _) = apply_env(inherited, get_env);
-    warnings.extend(deprecated_env_warnings(get_env));
+    let (inherited, _) = apply_presentation_env(inherited, get_env);
     if std::env::var_os("ANVIL_THEME").is_some() {
         sources.set(SettingsKey::Theme, SettingsOrigin::StartupOverride);
     }
@@ -2080,133 +2033,11 @@ fn parse_theme(theme: Option<ThemeFile>) -> Result<Choice, String> {
     }
 }
 
-fn apply_env(
+fn apply_presentation_env(
     mut settings: Settings,
     get: impl Fn(&str) -> Option<String>,
 ) -> (Settings, Vec<String>) {
     let mut warnings = Vec::new();
-    if let Some(margin) = env_value(&mut warnings, get(ENV_SCROLL_MARGIN), |value| {
-        let margin = value.parse::<usize>().map_err(|_| {
-            format!("{ENV_SCROLL_MARGIN} must be an integer 0..={MAX_SCROLL_MARGIN}")
-        })?;
-        if margin > MAX_SCROLL_MARGIN {
-            return Err(format!(
-                "{ENV_SCROLL_MARGIN} must be 0..={MAX_SCROLL_MARGIN}, got {margin}"
-            ));
-        }
-        Ok(margin)
-    }) {
-        settings.editor.scroll_margin = margin;
-    }
-    if let Some(max_buffers) = env_value(&mut warnings, get(ENV_MAX_BUFFERS), |value| {
-        let max_buffers = value
-            .parse::<usize>()
-            .map_err(|_| format!("{ENV_MAX_BUFFERS} must be an integer 1..={MAX_MAX_BUFFERS}"))?;
-        if !(1..=MAX_MAX_BUFFERS).contains(&max_buffers) {
-            return Err(format!(
-                "{ENV_MAX_BUFFERS} must be 1..={MAX_MAX_BUFFERS}, got {max_buffers}"
-            ));
-        }
-        Ok(max_buffers)
-    }) {
-        settings.editor.max_buffers = max_buffers;
-    }
-    if let Some(value) = env_value(&mut warnings, get(ENV_AUTO_SAVE), |value| {
-        parse_bool(ENV_AUTO_SAVE, value)
-    }) {
-        settings.editor.auto_save = value;
-    }
-    if let Some(value) = env_value(&mut warnings, get(ENV_SOFT_WRAP), |value| {
-        parse_bool(ENV_SOFT_WRAP, value)
-    }) {
-        settings.editor.soft_wrap = value;
-    }
-    if let Some(value) = env_value(&mut warnings, get(ENV_FORMAT_ON_SAVE), |value| {
-        parse_bool(ENV_FORMAT_ON_SAVE, value)
-    }) {
-        settings.editor.format_on_save = value;
-    }
-    if let Some(value) = env_value(&mut warnings, get(ENV_FILE_WATCHING), |value| {
-        parse_bool(ENV_FILE_WATCHING, value)
-    }) {
-        settings.editor.file_watching = value;
-    }
-    if let Some(percent) = env_value(&mut warnings, get(ENV_SIDEBAR_PERCENT), |value| {
-        let percent = value.parse::<u16>().map_err(|_| {
-            format!(
-                "{ENV_SIDEBAR_PERCENT} must be an integer {MIN_SIDEBAR_PERCENT}..={MAX_SIDEBAR_PERCENT}"
-            )
-        })?;
-        if !(MIN_SIDEBAR_PERCENT..=MAX_SIDEBAR_PERCENT).contains(&percent) {
-            return Err(format!(
-                "{ENV_SIDEBAR_PERCENT} must be {MIN_SIDEBAR_PERCENT}..={MAX_SIDEBAR_PERCENT}, got {percent}"
-            ));
-        }
-        Ok(percent)
-    }) {
-        settings.editor.sidebar_percent = percent;
-    }
-    if let Some(value) = env_value(&mut warnings, get(ENV_SEARCH_CASE_SENSITIVE), |value| {
-        parse_bool(ENV_SEARCH_CASE_SENSITIVE, value)
-    }) {
-        settings.search.case_sensitive = value;
-    }
-    if let Some(value) = env_value(&mut warnings, get(ENV_INLAY_HINTS), |value| {
-        parse_bool(ENV_INLAY_HINTS, value)
-    }) {
-        settings.lsp.inlay_hints = value;
-    }
-    if let Some(value) = env_value(&mut warnings, get(ENV_AUTO_BRACKETS), |value| {
-        parse_bool(ENV_AUTO_BRACKETS, value)
-    }) {
-        settings.completion.auto_brackets = value;
-    }
-    if let Some(value) = env_value(&mut warnings, get(ENV_AUTO_POPUP), |value| {
-        parse_bool(ENV_AUTO_POPUP, value)
-    }) {
-        settings.completion.auto_popup = value;
-    }
-    if let Some(delay) = env_value(&mut warnings, get(ENV_POPUP_DELAY_MS), |value| {
-        let delay = value
-            .parse::<u16>()
-            .map_err(|_| format!("{ENV_POPUP_DELAY_MS} must be an integer 0..=1000"))?;
-        if delay > 1000 {
-            return Err(format!(
-                "{ENV_POPUP_DELAY_MS} must be 0..=1000, got {delay}"
-            ));
-        }
-        Ok(delay)
-    }) {
-        settings.completion.popup_delay_ms = delay;
-    }
-    if let Some(length) = env_value(&mut warnings, get(ENV_POPUP_TRIGGER_LEN), |value| {
-        let length = value
-            .parse::<usize>()
-            .map_err(|_| format!("{ENV_POPUP_TRIGGER_LEN} must be an integer 1..=10"))?;
-        if !(1..=10).contains(&length) {
-            return Err(format!(
-                "{ENV_POPUP_TRIGGER_LEN} must be 1..=10, got {length}"
-            ));
-        }
-        Ok(length)
-    }) {
-        settings.completion.popup_trigger_len = length;
-    }
-    if let Some(value) = env_value(&mut warnings, get(ENV_POPUP_IN_COMMENTS), |value| {
-        parse_bool(ENV_POPUP_IN_COMMENTS, value)
-    }) {
-        settings.completion.popup_in_comments = value;
-    }
-    if let Some(value) = env_value(&mut warnings, get(ENV_POPUP_IN_STRINGS), |value| {
-        parse_bool(ENV_POPUP_IN_STRINGS, value)
-    }) {
-        settings.completion.popup_in_strings = value;
-    }
-    if let Some(value) = env_value(&mut warnings, get(ENV_INLINE_COMPLETION), |value| {
-        parse_bool(ENV_INLINE_COMPLETION, value)
-    }) {
-        settings.completion.inline_completion = value;
-    }
     if let Some(value) = env_value(&mut warnings, get(ENV_REDUCED_MOTION), |value| {
         parse_bool(ENV_REDUCED_MOTION, value)
     }) {
@@ -2233,40 +2064,6 @@ fn env_value<T>(
             None
         }
     }
-}
-
-fn deprecated_env_warnings(get: impl Fn(&str) -> Option<String>) -> Vec<String> {
-    let mut warnings = Vec::new();
-    for def in SETTINGS {
-        let Some(name) = def.env else {
-            continue;
-        };
-        if get(name).is_some() {
-            warnings.push(format!(
-                "{name} is deprecated; set {} in settings.toml instead",
-                def.path
-            ));
-        }
-    }
-    if get("ANVIL_KEYMAP_PRESET").is_some() {
-        warnings.push(
-            "ANVIL_KEYMAP_PRESET is deprecated; set preset in keymap.toml instead".to_owned(),
-        );
-    }
-    let mut lsp_overrides = std::env::vars_os()
-        .filter_map(|(name, _)| name.into_string().ok())
-        .filter(|name| name == "ANVIL_LSP" || name.starts_with("ANVIL_LSP_"))
-        .filter(|name| name != ENV_INLAY_HINTS)
-        .filter(|name| get(name).is_some())
-        .collect::<Vec<_>>();
-    lsp_overrides.sort();
-    lsp_overrides.dedup();
-    warnings.extend(lsp_overrides.into_iter().map(|name| {
-        format!(
-            "{name} is deprecated; configure [lsp.profiles], [lsp.commands], or a per-root [lsp.roots] profile instead"
-        )
-    }));
-    warnings
 }
 
 fn parse_bool(name: &str, value: &str) -> Result<bool, String> {
@@ -2886,7 +2683,6 @@ mod tests {
     #[test]
     fn registry_covers_every_setting_once() {
         let mut keys = std::collections::BTreeSet::new();
-        let mut envs = std::collections::BTreeSet::new();
         for def in SETTINGS {
             assert!(
                 keys.insert(def.key),
@@ -2898,9 +2694,6 @@ mod tests {
             assert!(!def.description.is_empty());
             assert!(!def.group.is_empty());
             assert!(!def.tab.is_empty());
-            if let Some(env) = def.env {
-                assert!(envs.insert(env), "duplicate environment name: {env}");
-            }
         }
         for key in [
             SettingsKey::Theme,
@@ -3314,26 +3107,42 @@ mod tests {
     }
 
     #[test]
-    fn environment_override_keeps_the_file_source() {
+    fn removed_per_setting_environment_overrides_are_ignored() {
         let _guard = TEST_ENV_LOCK
             .lock()
             .unwrap_or_else(|error| error.into_inner());
         let directory = tempfile::tempdir().expect("tempdir");
         let user = directory.path().join("settings.toml");
-        fs::write(&user, "[editor]\nscroll_margin = 2\n").expect("user settings");
-        let previous = std::env::var_os(ENV_SCROLL_MARGIN);
-        unsafe { std::env::set_var(ENV_SCROLL_MARGIN, "9") };
+        fs::write(&user, "[editor]\nscroll_margin = 2\nsoft_wrap = true\n").expect("user settings");
+        let names = ["ANVIL_EDITOR_SCROLL_MARGIN", "ANVIL_EDITOR_SOFT_WRAP"];
+        let previous = names
+            .iter()
+            .map(|name| (*name, std::env::var_os(name)))
+            .collect::<Vec<_>>();
+        unsafe {
+            std::env::set_var("ANVIL_EDITOR_SCROLL_MARGIN", "9");
+            std::env::set_var("ANVIL_EDITOR_SOFT_WRAP", "false");
+        }
         let loaded = load_from_layers_with_sources(Some(&user), None).expect("load");
         unsafe {
-            match previous {
-                Some(value) => std::env::set_var(ENV_SCROLL_MARGIN, value),
-                None => std::env::remove_var(ENV_SCROLL_MARGIN),
+            for (name, value) in previous {
+                match value {
+                    Some(value) => std::env::set_var(name, value),
+                    None => std::env::remove_var(name),
+                }
             }
         }
-        assert_eq!(loaded.settings.editor.scroll_margin, 9);
+        assert_eq!(loaded.settings.editor.scroll_margin, 2);
+        assert!(loaded.settings.editor.soft_wrap);
         assert_eq!(
             loaded.sources.origin(SettingsKey::ScrollMargin),
             SettingsOrigin::User
+        );
+        assert!(
+            !loaded
+                .warnings
+                .iter()
+                .any(|warning| warning.contains("ANVIL_EDITOR"))
         );
     }
 
@@ -3683,13 +3492,9 @@ mod tests {
     }
 
     #[test]
-    fn parses_file_watching_and_env_override() {
+    fn parses_file_watching() {
         let settings = parse("[editor]\nfile_watching = false\n").expect("file watching");
         assert!(!settings.editor.file_watching);
-        let (settings, _) = apply_env(settings, |name| {
-            (name == ENV_FILE_WATCHING).then(|| "true".to_owned())
-        });
-        assert!(settings.editor.file_watching);
     }
 
     #[test]
@@ -3763,30 +3568,6 @@ mod tests {
     }
 
     #[test]
-    fn sparse_save_does_not_persist_environment_overrides() {
-        let _guard = TEST_ENV_LOCK
-            .lock()
-            .unwrap_or_else(|error| error.into_inner());
-        let directory = tempfile::tempdir().expect("tempdir");
-        let user = directory.path().join("settings.toml");
-        fs::write(&user, "[editor]\nsoft_wrap = true\n").expect("write");
-        let previous = std::env::var_os(ENV_SCROLL_MARGIN);
-        unsafe { std::env::set_var(ENV_SCROLL_MARGIN, "9") };
-        let loaded = load_from_layers_with_sources(Some(&user), None).expect("load");
-        unsafe {
-            match previous {
-                Some(value) => std::env::set_var(ENV_SCROLL_MARGIN, value),
-                None => std::env::remove_var(ENV_SCROLL_MARGIN),
-            }
-        }
-        assert_eq!(loaded.settings.editor.scroll_margin, 9);
-        save_patch_to_path(&user, &loaded.user).expect("save");
-        let text = fs::read_to_string(&user).expect("read");
-        assert!(!text.contains("scroll_margin"), "{text}");
-        assert!(text.contains("soft_wrap = true"), "{text}");
-    }
-
-    #[test]
     fn clearing_a_user_key_reveals_the_project_value() {
         let directory = tempfile::tempdir().expect("tempdir");
         let user = directory.path().join("settings.toml");
@@ -3841,48 +3622,6 @@ mod tests {
     }
 
     #[test]
-    fn settings_overlay_save_keeps_env_out_of_user_file() {
-        let _guard = TEST_ENV_LOCK
-            .lock()
-            .unwrap_or_else(|error| error.into_inner());
-        let directory = tempfile::tempdir().expect("tempdir");
-        let path = directory.path().join("settings.toml");
-        fs::write(&path, "[editor]\nsoft_wrap = true\n").expect("write");
-        let previous_settings = std::env::var_os("ANVIL_SETTINGS");
-        let previous_margin = std::env::var_os(ENV_SCROLL_MARGIN);
-        unsafe {
-            std::env::set_var("ANVIL_SETTINGS", &path);
-            std::env::set_var(ENV_SCROLL_MARGIN, "9");
-        }
-        let mut model = crate::Model::new(crate::EditorState::from_text(""), None);
-        model.reload_config();
-        assert_eq!(model.config.settings.editor.scroll_margin, 9);
-        model.open_settings();
-        model
-            .overlays
-            .settings_overlay
-            .as_mut()
-            .expect("overlay")
-            .selected = 1;
-        model.adjust_settings(1);
-        model.save_settings();
-        let text = fs::read_to_string(&path).expect("read");
-        assert!(!text.contains("scroll_margin"), "{text}");
-        assert!(text.contains("auto_save = true"), "{text}");
-        assert!(text.contains("soft_wrap = true"), "{text}");
-        unsafe {
-            match previous_settings {
-                Some(value) => std::env::set_var("ANVIL_SETTINGS", value),
-                None => std::env::remove_var("ANVIL_SETTINGS"),
-            }
-            match previous_margin {
-                Some(value) => std::env::set_var(ENV_SCROLL_MARGIN, value),
-                None => std::env::remove_var(ENV_SCROLL_MARGIN),
-            }
-        }
-    }
-
-    #[test]
     fn theme_parser_rejects_ambiguous_and_unknown_values() {
         assert!(parse("[theme]\nmode = \"auto\"\nname = \"nord\"\n").is_err());
         assert!(parse("[theme]\ndark = \"nord\"\n").is_err());
@@ -3914,59 +3653,6 @@ mod tests {
     }
 
     #[test]
-    fn environment_overrides_file_values() {
-        let (settings, warnings) = apply_env(
-            parse("[editor]\nscroll_margin = 1\n[search]\ncase_sensitive = true\n[lsp]\ninlay_hints = false\n")
-                .expect("file"),
-            |name| match name {
-                ENV_SCROLL_MARGIN => Some("4".to_owned()),
-                ENV_MAX_BUFFERS => Some("12".to_owned()),
-                ENV_SEARCH_CASE_SENSITIVE => Some("false".to_owned()),
-                ENV_INLAY_HINTS => Some("true".to_owned()),
-                _ => None,
-            },
-        );
-        assert!(warnings.is_empty(), "{warnings:?}");
-        assert_eq!(settings.editor.max_buffers, 12);
-        assert_eq!(settings.editor.scroll_margin, 4);
-        assert!(!settings.search.case_sensitive);
-        assert!(settings.lsp.inlay_hints);
-    }
-
-    #[test]
-    fn invalid_environment_values_warn_and_keep_file_values() {
-        let (settings, warnings) = apply_env(
-            parse("[editor]\nscroll_margin = 1\nmax_buffers = 4\n[lsp]\ninlay_hints = false\n")
-                .expect("file"),
-            |name| match name {
-                ENV_SCROLL_MARGIN => Some("99".to_owned()),
-                ENV_MAX_BUFFERS => Some("100".to_owned()),
-                ENV_INLAY_HINTS => Some("maybe".to_owned()),
-                _ => None,
-            },
-        );
-        assert_eq!(settings.editor.scroll_margin, 1);
-        assert_eq!(settings.editor.max_buffers, 4);
-        assert!(!settings.lsp.inlay_hints);
-        assert_eq!(warnings.len(), 3, "{warnings:?}");
-        assert!(
-            warnings
-                .iter()
-                .any(|warning| warning.contains(ENV_SCROLL_MARGIN))
-        );
-        assert!(
-            warnings
-                .iter()
-                .any(|warning| warning.contains(ENV_MAX_BUFFERS))
-        );
-        assert!(
-            warnings
-                .iter()
-                .any(|warning| warning.contains(ENV_INLAY_HINTS))
-        );
-    }
-
-    #[test]
     fn applying_settings_updates_model_defaults() {
         let mut model = crate::Model::new(crate::EditorState::from_text("x"), None);
         let mut settings = Settings::default();
@@ -3987,7 +3673,7 @@ mod accessibility_tests {
         let settings = parse("[ui]\nreduced_motion = true\nhigh_contrast = true\n").expect("parse");
         assert!(settings.ui.reduced_motion);
         assert!(settings.ui.high_contrast);
-        let (settings, _) = apply_env(settings, |name| {
+        let (settings, _) = apply_presentation_env(settings, |name| {
             (name == ENV_REDUCED_MOTION).then(|| "false".to_owned())
         });
         assert!(!settings.ui.reduced_motion);
@@ -4206,152 +3892,6 @@ mod language_settings_tests {
             .expect("lua tool");
         assert_eq!(tool["source"], "user-profile");
         assert_eq!(tool["tool"], "/opt/lua-language-server");
-    }
-
-    #[test]
-    fn settings_check_warns_for_deprecated_environment_overrides() {
-        let _guard = TEST_ENV_LOCK
-            .lock()
-            .unwrap_or_else(|error| error.into_inner());
-        let dir = tempfile::tempdir().expect("tempdir");
-        let names = [
-            ENV_SCROLL_MARGIN,
-            "ANVIL_LSP",
-            "ANVIL_LSP_RUST",
-            "ANVIL_KEYMAP_PRESET",
-        ];
-        let previous = names
-            .iter()
-            .map(|name| (*name, std::env::var_os(name)))
-            .collect::<Vec<_>>();
-        let previous_settings = std::env::var_os("ANVIL_SETTINGS");
-        let previous_config = std::env::var_os("XDG_CONFIG_HOME");
-        unsafe {
-            std::env::remove_var("ANVIL_SETTINGS");
-            std::env::set_var("XDG_CONFIG_HOME", dir.path().join("config"));
-            std::env::set_var(ENV_SCROLL_MARGIN, "9");
-            std::env::set_var("ANVIL_LSP", "/bin/true");
-            std::env::set_var("ANVIL_LSP_RUST", "/bin/true");
-            std::env::set_var("ANVIL_KEYMAP_PRESET", "ergo");
-        }
-        let report = settings_check(dir.path(), true);
-        unsafe {
-            for (name, value) in previous {
-                match value {
-                    Some(value) => std::env::set_var(name, value),
-                    None => std::env::remove_var(name),
-                }
-            }
-            match previous_settings {
-                Some(value) => std::env::set_var("ANVIL_SETTINGS", value),
-                None => std::env::remove_var("ANVIL_SETTINGS"),
-            }
-            match previous_config {
-                Some(value) => std::env::set_var("XDG_CONFIG_HOME", value),
-                None => std::env::remove_var("XDG_CONFIG_HOME"),
-            }
-        }
-        let text = report.text();
-        assert!(
-            text.contains(
-                "warning ANVIL_EDITOR_SCROLL_MARGIN is deprecated; set editor.scroll_margin in settings.toml instead"
-            ),
-            "{text}"
-        );
-        assert!(
-            text.contains("warning ANVIL_LSP is deprecated; configure [lsp.profiles]"),
-            "{text}"
-        );
-        assert!(
-            text.contains("warning ANVIL_LSP_RUST is deprecated; configure [lsp.profiles]"),
-            "{text}"
-        );
-        assert!(
-            text.contains(
-                "warning ANVIL_KEYMAP_PRESET is deprecated; set preset in keymap.toml instead"
-            ),
-            "{text}"
-        );
-        assert!(text.contains("field editor.scroll_margin = 9"), "{text}");
-    }
-
-    #[test]
-    fn invalid_deprecated_environment_value_does_not_fail_settings_check() {
-        let _guard = TEST_ENV_LOCK
-            .lock()
-            .unwrap_or_else(|error| error.into_inner());
-        let dir = tempfile::tempdir().expect("tempdir");
-        let previous_margin = std::env::var_os(ENV_SCROLL_MARGIN);
-        let previous_settings = std::env::var_os("ANVIL_SETTINGS");
-        let previous_config = std::env::var_os("XDG_CONFIG_HOME");
-        unsafe {
-            std::env::remove_var("ANVIL_SETTINGS");
-            std::env::set_var("XDG_CONFIG_HOME", dir.path().join("config"));
-            std::env::set_var(ENV_SCROLL_MARGIN, "99");
-        }
-        let report = settings_check(dir.path(), true);
-        unsafe {
-            match previous_margin {
-                Some(value) => std::env::set_var(ENV_SCROLL_MARGIN, value),
-                None => std::env::remove_var(ENV_SCROLL_MARGIN),
-            }
-            match previous_settings {
-                Some(value) => std::env::set_var("ANVIL_SETTINGS", value),
-                None => std::env::remove_var("ANVIL_SETTINGS"),
-            }
-            match previous_config {
-                Some(value) => std::env::set_var("XDG_CONFIG_HOME", value),
-                None => std::env::remove_var("XDG_CONFIG_HOME"),
-            }
-        }
-        assert!(report.error.is_none(), "{:?}", report.error);
-        let text = report.text();
-        assert!(
-            text.contains("ignored ANVIL_EDITOR_SCROLL_MARGIN must be 0..=16, got 99"),
-            "{text}"
-        );
-    }
-
-    #[test]
-    fn config_reload_reports_deprecated_environment_overrides() {
-        let _guard = TEST_ENV_LOCK
-            .lock()
-            .unwrap_or_else(|error| error.into_inner());
-        let dir = tempfile::tempdir().expect("tempdir");
-        let previous_margin = std::env::var_os(ENV_SCROLL_MARGIN);
-        let previous_settings = std::env::var_os("ANVIL_SETTINGS");
-        let previous_config = std::env::var_os("XDG_CONFIG_HOME");
-        unsafe {
-            std::env::remove_var("ANVIL_SETTINGS");
-            std::env::set_var("XDG_CONFIG_HOME", dir.path().join("config"));
-            std::env::set_var(ENV_SCROLL_MARGIN, "9");
-        }
-        let mut model = crate::Model::new(crate::EditorState::from_text(""), None);
-        model.workspace.path = dir.path().to_path_buf();
-        model.reload_config();
-        unsafe {
-            match previous_margin {
-                Some(value) => std::env::set_var(ENV_SCROLL_MARGIN, value),
-                None => std::env::remove_var(ENV_SCROLL_MARGIN),
-            }
-            match previous_settings {
-                Some(value) => std::env::set_var("ANVIL_SETTINGS", value),
-                None => std::env::remove_var("ANVIL_SETTINGS"),
-            }
-            match previous_config {
-                Some(value) => std::env::set_var("XDG_CONFIG_HOME", value),
-                None => std::env::remove_var("XDG_CONFIG_HOME"),
-            }
-        }
-        assert_eq!(model.config.settings.editor.scroll_margin, 9);
-        assert!(
-            model
-                .status
-                .text
-                .contains("ANVIL_EDITOR_SCROLL_MARGIN is deprecated"),
-            "{}",
-            model.status.text
-        );
     }
 
     #[test]

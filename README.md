@@ -146,14 +146,14 @@ that table is rejected because it would let a repository select an executable.
 `[lsp.roots]` is only honored from user settings. An explicit `ANVIL_SETTINGS`
 file remains a complete override and disables the project layer.
 
-`ANVIL_EDITOR_SCROLL_MARGIN`, `ANVIL_EDITOR_MAX_BUFFERS`,
-`ANVIL_EDITOR_AUTO_SAVE`, `ANVIL_EDITOR_FILE_WATCHING`,
-`ANVIL_EDITOR_SIDEBAR_PERCENT`, `ANVIL_SEARCH_CASE_SENSITIVE`, and
-`ANVIL_LSP_INLAY_HINTS` override the file for the current process.
+Settings files are the only source for editor, search, LSP, completion, and
+watch behavior. Per-setting environment overrides were removed by
+[ADR-0075](docs/src/adr/0075-settings-environment-compatibility-surface.md);
+`ANVIL_SETTINGS` remains a complete-file override.
 `:settings` opens the minimal overlay: `j`/`k` select, `h`/`l` or `Enter`
 adjust, `r` resets the row, `s` saves, and `Esc` cancels. The Appearance
 section includes the active theme row.
-Each row shows its effective source (`default`, environment, user, or trusted
+Each row shows its effective source (`default`, startup override, user, or trusted
 project file), including ignored project files and the reason. `:config-reload`
 reports the files that actually loaded. See
 [settings sources](docs/src/settings-sources.md); typed settings are not currently
@@ -169,8 +169,8 @@ buffers, the visible tree, and (when the distribution provides Git)
 deletion closes the LSP document and marks the buffer missing. `:config-reload`
 applies settings, keymap, and theme changes without restarting and reports the
 effective settings paths. Set
-`[editor] file_watching = false` or `ANVIL_EDITOR_FILE_WATCHING=0` to disable
-polling; the tree then relies on explicit refresh and buffer opens.
+`[editor] file_watching = false` to disable polling; the tree then relies on
+explicit refresh and buffer opens.
 
 `:watch-status` reports the active scope, root count, tree-watch cap, stale
 state, and live native coverage (`full`/`limited`/`starting`), watched and
@@ -292,7 +292,7 @@ language servers, and `plan` adds provider commands, prerequisites, and root
 requirements. `apply` installs missing user-level providers after confirmation;
 root-requiring and manual providers are printed and blocked. Use `--json` for
 schema-versioned output or `--plain` for one record per line. Resolution
-follows `ANVIL_LSP_*`, `[lsp.commands]`, and `[lsp.roots]` before user tool
+follows `[lsp.commands]`, `[lsp.profiles]`, and `[lsp.roots]` before user tool
 directories and `PATH`. Successful native installs are recorded in
 `$XDG_DATA_HOME/anvil/tools/state.json`.
 

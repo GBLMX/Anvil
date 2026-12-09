@@ -1,8 +1,7 @@
 # ADR-0075: Settings Environment Compatibility Surface
 
-- Status: Accepted; warning path and migration tests landed 2026-11-28; removal
-  pending.
-- Version: 1.1.0
+- Status: Accepted; implemented 2026-12-09
+- Version: 1.2.0
 - Date: 2026-11-24
 - Related: [ADR-0038](0038-project-settings-trust.md),
   [ADR-0045](0045-settings-patch-layers.md),
@@ -118,16 +117,18 @@ Negative:
 ## Verification
 
 - Focused tests:
-  - a deprecated setting environment variable produces a warning and does not
-    silently alter the resolved file setting;
+  - a removed per-setting environment variable is ignored and does not alter
+    the resolved file setting;
+  - `doctor` reports removed environment overrides without treating the
+    retained presentation variables as removed;
   - `settings check` and `:config-reload` report `default` / `user` /
     `project` origins for editor fields;
   - `ANVIL_SETTINGS` still replaces the normal settings layers;
-  - `[lsp.commands]` and per-root language profiles resolve in the documented
-    order;
-  - the retained bootstrap allowlist is explicit and tested.
+  - `[lsp.commands]`, `[lsp.profiles]`, and per-root language profiles resolve
+    in the documented order;
+  - the retained bootstrap and presentation allowlist is explicit and tested.
 - Failure/cancellation tests:
-  - an invalid deprecated value does not fail startup;
+  - an invalid removed environment value does not fail startup;
   - an untrusted project settings file remains ignored with a reason.
 - Real surface smoke:
   - `anvil settings check`, `anvil setup`, `doctor`, and the TUI settings

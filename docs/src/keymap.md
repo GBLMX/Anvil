@@ -13,11 +13,10 @@ Checked in order:
 1. `ANVIL_KEYMAP`
 2. `$XDG_CONFIG_HOME/anvil/keymap.toml`
 3. `~/.config/anvil/keymap.toml`
-4. `ANVIL_KEYMAP_PRESET` when no keymap file exists
 
 A missing file keeps the default keymap. `ANVIL_KEYMAP` is intended for an
-explicit path and for tests. `ANVIL_KEYMAP_PRESET` selects a bundled preset by
-name (`ergo` or `vim`).
+explicit path and for tests. A keymap file selects a bundled preset by name
+(`ergo` or `vim`) with its top-level `preset` key.
 
 ## Format
 
@@ -70,8 +69,8 @@ Two bundled presets are available:
 
 Bundled presets do not bind F1–F12. A keymap file selects a preset with the
 top-level `preset` key and can override any of its bindings in the normal,
-pending, or context tables. Without a keymap file, `ANVIL_KEYMAP_PRESET` may be
-used; the built-in defaults remain active if neither is present.
+pending, or context tables. Without a keymap file, the built-in defaults remain
+active.
 
 The configuration is parsed and validated before it replaces the active keymap.
 It is not hot-reloaded.
@@ -276,7 +275,7 @@ implemented.
 |---|---|---|
 | Key names | Characters, named keys, modifiers, and `f1`-`f12` | `crates/anvil-tui/src/keymap.rs`, `parse_key_name` |
 | Config format | `[keymap.normal]`, `[keymap.pending]`, and serde `[keymap.contexts.<context>]`; optional top-level `preset` | `KeymapConfig::from_toml` |
-| Config location | `ANVIL_KEYMAP`, XDG config, `~/.config/anvil/keymap.toml`, or `ANVIL_KEYMAP_PRESET` when no file exists | `KeymapConfig::default_path`, `Model::load_keymap_config` |
+| Config location | `ANVIL_KEYMAP`, XDG config, or `~/.config/anvil/keymap.toml` | `KeymapConfig::default_path`, `Model::load_keymap_config` |
 | Command contexts | Command registry still classifies `Normal` and `Pending`; routing contexts are separate | `crates/anvil-session/src/command.rs`, `keymap.rs` |
 | Routing | Fixed `if` chain in `handle_key`, with editor/global context lookup in normal mode | `crates/anvil-tui/src/keys.rs` |
 | Popup precedence | The explicit overlay stack top consumes first; configured popup bindings run before its built-in keys | `handle_key`, `overlay_stack.rs` |
@@ -437,7 +436,7 @@ The built-in fallback remains underneath, so presets cannot remove a default
 binding yet. Preset selection precedence:
 
 ```text
-ANVIL_KEYMAP file > user keymap.toml > ANVIL_KEYMAP_PRESET > built-in default
+ANVIL_KEYMAP file > user keymap.toml > built-in default
 ```
 
 Do not silently rewrite a user's existing config.

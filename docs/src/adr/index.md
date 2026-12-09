@@ -80,7 +80,7 @@ their decision sections.
 | [0072](0072-opt-in-osc52-clipboard-fallback.md) | Opt-in OSC 52 clipboard write fallback | Accepted; implemented 2026-11-23 |
 | [0073](0073-tui-motion-and-transition-boundary.md) | TUI motion and transition boundary | Accepted; overlay and alert enter fades implemented; TachyonFX deferred |
 | [0074](0074-anvil-tui-state-decomposition-and-crate-boundary.md) | Anvil-TUI state decomposition, dependency direction, and conditional crate extraction | Accepted; partially implemented: dependency-direction gate landed; state/page extraction pending |
-| [0075](0075-settings-environment-compatibility-surface.md) | Settings environment compatibility surface | Accepted; warning path and migration tests landed 2026-11-28; removal pending |
+| [0075](0075-settings-environment-compatibility-surface.md) | Settings environment compatibility surface | Accepted; implemented 2026-12-09 |
 | [0076](0076-built-in-lsp-profile-scope.md) | Built-in LSP profile scope | Accepted; partially implemented: explicit/setup profiles and doctor catalog diff landed 2026-12-02; catalog reduction pending |
 | [0077](0077-benchmark-only-text-backends.md) | Benchmark-only text backends | Accepted; implemented 2026-11-24 |
 | [0078](0078-gateway-authorization-scopes-and-audit.md) | Gateway authorization scopes, trust sources, and audit | Proposed; not scheduled for 0.8.0; implementation deferred to the plugin platform after the release candidate exits (ADR-0021, ADR-0034, ADR-0058, ADR-0070) |

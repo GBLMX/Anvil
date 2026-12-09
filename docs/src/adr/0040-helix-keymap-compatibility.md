@@ -54,8 +54,8 @@ second routing system or silently breaking existing Anvil bindings.
 
 Add `crates/anvil-tui/presets/anvil-helix.toml`. Selecting it must be opt-in:
 
-```text
-ANVIL_KEYMAP_PRESET=helix anvil
+```toml
+preset = "helix"
 ```
 
 The preset is an additive overlay. Built-in Space bindings such as `Space b`
@@ -213,7 +213,7 @@ Negative:
 
 ## Acceptance
 
-- `ANVIL_KEYMAP_PRESET=helix` loads successfully.
+- A keymap file with `preset = "helix"` loads successfully.
 - `Space h` resolves to references.
 - `Space ?` resolves to the command palette.
 - `Space k` resolves to hover without a debug assertion.

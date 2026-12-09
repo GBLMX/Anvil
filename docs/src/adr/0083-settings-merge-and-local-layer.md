@@ -1,7 +1,8 @@
 # ADR-0083: Explicit Settings Merge and a User-Local Polish Layer
 
-- Status: Accepted; implementation pending
-- Version: 1.0.0
+- Status: Accepted; implementation pending; environment layer superseded by
+  ADR-0075
+- Version: 1.1.0
 - Date: 2026-12-08
 - Owner: @GBLMX
 - Review after: 2027-06-06
@@ -11,7 +12,7 @@
   [ADR-0067](0067-settings-file-hot-reload.md),
   [ADR-0075](0075-settings-environment-compatibility-surface.md)
 - Supersedes:
-- Superseded by:
+- Superseded by: environment layer by ADR-0075; remaining decision active
 
 ## Context
 
@@ -64,12 +65,11 @@ The order remains:
 
 1. built-in defaults;
 2. user `settings.toml`;
-3. trusted workspace `.anvil.toml`;
-4. environment overrides.
+3. trusted workspace `.anvil.toml`.
 
-`ANVIL_SETTINGS` remains a complete override. Environment overrides remain
-highest under ADR-0075. This ADR does not add a layer above the trusted
-project file or environment.
+`ANVIL_SETTINGS` remains a complete override. Per-setting environment overrides
+are not a layer; ADR-0075 removed them. This ADR does not add a layer above the
+trusted project file.
 
 ### 2. Add a user-local `settings.local.toml` patch
 

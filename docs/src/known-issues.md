@@ -355,9 +355,8 @@ in the plans linked below.
   `.git/index` explicitly so checkout/pull refreshes Git status without
   scanning the workspace; distributions without a Git service install neither
   those watches nor status refreshes.
-  - `editor.file_watching` /
-    `ANVIL_EDITOR_FILE_WATCHING` disables polling and clears the worker watch
-    sets. The setting is exposed in `:settings`.
+  - `editor.file_watching` disables polling and clears the worker watch sets.
+    The setting is exposed in `:settings`.
   - External deletion closes the LSP document with `textDocument/didClose` and
     marks the buffer missing; active clean buffers resync with `didOpen`/
     `didChange` after a reload.

@@ -6,9 +6,10 @@
 
 ## Context
 
-Anvil currently reads one global `settings.toml` and a set of `ANVIL_*`
-environment variables. A repository cannot set its own theme, editor defaults,
-or LSP preferences without changing the user's global file.
+Anvil reads one global `settings.toml` and layered project settings. Earlier
+versions also read per-setting `ANVIL_*` environment overrides; ADR-0075
+removed that layer. A repository still cannot set its own theme, editor
+defaults, or LSP preferences without changing the user file.
 
 Ferriso, Anvil's predecessor, already demonstrated a layered configuration
 model: built-in defaults, system file, user file, project file, explicit file,
@@ -29,7 +30,6 @@ merely by being opened.
    < user settings.toml
    < trusted project .anvil.toml
    < ANVIL_SETTINGS
-   < ANVIL_* environment variables
    ```
 4. `ANVIL_SETTINGS` remains a complete file override. When it is set, neither
    the user file nor the project file is read. This preserves existing test and

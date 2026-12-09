@@ -166,8 +166,7 @@ root-requiring and manual providers are printed and blocked. Use `--json` for
 schema-versioned output or `--plain` for one record per line.
 `--profile` accepts comma-separated language names. Resolution follows
 `[lsp.profiles]`, `[lsp.commands]`, and `[lsp.roots]` before user tool
-directories and `PATH`; deprecated `ANVIL_LSP_*` overrides still apply after
-their warning. Successful native installs are recorded in
+directories and `PATH`. Successful native installs are recorded in
 `$XDG_DATA_HOME/anvil/tools/state.json`.
 
 `anvil doctor` checks the complete release layout, locale, terminal color

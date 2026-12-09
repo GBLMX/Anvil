@@ -19,6 +19,11 @@ post-`0.5.0` feature line.
 - `anvil-gateway` accepts `-lsp-control-token-sha256` or
   `ANVIL_LSP_CONTROL_TOKEN_SHA256`; the legacy `-lsp-token-sha256` flag now
   carries the file-worker token.
+- Removed per-setting `ANVIL_EDITOR_*`, `ANVIL_SEARCH_*`,
+  `ANVIL_COMPLETION_*`, language-server `ANVIL_LSP` / `ANVIL_LSP_<LANG>`, and
+  `ANVIL_KEYMAP_PRESET` overrides. Editor and language behavior now comes from
+  settings files, `[lsp.commands]`/`[lsp.profiles]`/`[lsp.roots]`, or
+  `ANVIL_SETTINGS`; bootstrap and presentation variables remain.
 
 ### Fixed
 - The gateway keeps authenticated connections alive across idle periods, so

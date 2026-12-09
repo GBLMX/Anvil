@@ -8,7 +8,6 @@ use anvil_module::language::{LanguageServerSpec, LanguageToolingService};
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ToolSource {
     RootProfile,
-    Environment,
     UserCommands,
     Managed,
     SearchPath,
@@ -19,7 +18,6 @@ impl ToolSource {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::RootProfile => "root-profile",
-            Self::Environment => "environment",
             Self::UserCommands => "user-commands",
             Self::Managed => "managed",
             Self::SearchPath => "search-path",
@@ -90,14 +88,13 @@ where
         .and_then(|extension| extension.to_str())
         .unwrap_or_default()
         .to_ascii_lowercase();
-    let (candidates, args, language_id, root_markers, label, env) = match extension.as_str() {
+    let (candidates, args, language_id, root_markers, label) = match extension.as_str() {
         "rs" => (
             vec!["rust-analyzer"],
             Vec::new(),
             "rust",
             vec!["Cargo.toml"],
             "rust-analyzer",
-            "ANVIL_LSP_RUST",
         ),
         "go" => (
             vec!["gopls"],
@@ -105,7 +102,6 @@ where
             "go",
             vec!["go.work", "go.mod"],
             "gopls",
-            "ANVIL_LSP_GO",
         ),
         "hs" | "lhs" => (
             vec!["haskell-language-server-wrapper", "haskell-language-server"],
@@ -120,7 +116,6 @@ where
                 "flake.nix",
             ],
             "haskell language server",
-            "ANVIL_LSP_HASKELL",
         ),
         "py" | "pyi" => (
             vec!["pyright-langserver", "basedpyright-langserver", "pylsp"],
@@ -133,7 +128,6 @@ where
                 "requirements.txt",
             ],
             "python language server",
-            "ANVIL_LSP_PYTHON",
         ),
         "ts" | "mts" | "cts" => (
             vec!["typescript-language-server", "vtsls"],
@@ -141,7 +135,6 @@ where
             "typescript",
             vec!["tsconfig.json", "jsconfig.json", "package.json"],
             "typescript language server",
-            "ANVIL_LSP_TYPESCRIPT",
         ),
         "tsx" => (
             vec!["typescript-language-server", "vtsls"],
@@ -149,7 +142,6 @@ where
             "typescriptreact",
             vec!["tsconfig.json", "jsconfig.json", "package.json"],
             "typescript language server",
-            "ANVIL_LSP_TYPESCRIPT",
         ),
         "js" | "mjs" | "cjs" => (
             vec!["typescript-language-server", "vtsls"],
@@ -157,7 +149,6 @@ where
             "javascript",
             vec!["tsconfig.json", "jsconfig.json", "package.json"],
             "typescript language server",
-            "ANVIL_LSP_TYPESCRIPT",
         ),
         "jsx" => (
             vec!["typescript-language-server", "vtsls"],
@@ -165,7 +156,6 @@ where
             "javascriptreact",
             vec!["tsconfig.json", "jsconfig.json", "package.json"],
             "typescript language server",
-            "ANVIL_LSP_TYPESCRIPT",
         ),
         "c" | "h" => (
             vec!["clangd"],
@@ -179,7 +169,6 @@ where
                 "Makefile",
             ],
             "clangd",
-            "ANVIL_LSP_CLANGD",
         ),
         "cc" | "cpp" | "cxx" | "hpp" | "hh" | "hxx" => (
             vec!["clangd"],
@@ -193,7 +182,6 @@ where
                 "Makefile",
             ],
             "clangd",
-            "ANVIL_LSP_CLANGD",
         ),
         "java" => (
             vec!["jdtls"],
@@ -208,7 +196,6 @@ where
                 "gradlew",
             ],
             "jdtls",
-            "ANVIL_LSP_JAVA",
         ),
         "lua" => (
             vec!["lua-language-server"],
@@ -216,7 +203,6 @@ where
             "lua",
             vec![".luarc.json", ".luarc.jsonc", ".stylua.toml", "selene.toml"],
             "lua-language-server",
-            "ANVIL_LSP_LUA",
         ),
         "json" => (
             vec!["vscode-json-language-server", "json-languageserver"],
@@ -224,7 +210,6 @@ where
             "json",
             vec!["package.json", "tsconfig.json", "jsconfig.json"],
             "json language server",
-            "ANVIL_LSP_JSON",
         ),
         "jsonc" => (
             vec!["vscode-json-language-server", "json-languageserver"],
@@ -232,7 +217,6 @@ where
             "jsonc",
             vec!["package.json", "tsconfig.json", "jsconfig.json"],
             "json language server",
-            "ANVIL_LSP_JSON",
         ),
         "yaml" | "yml" => (
             vec!["yaml-language-server"],
@@ -240,7 +224,6 @@ where
             "yaml",
             vec![".yamllint", ".yamllint.yaml", ".yamllint.yml", "Chart.yaml"],
             "yaml-language-server",
-            "ANVIL_LSP_YAML",
         ),
         "sh" | "bash" | "zsh" => (
             vec!["bash-language-server"],
@@ -248,7 +231,6 @@ where
             "shellscript",
             vec![".shellcheckrc", ".bashrc", ".zshrc"],
             "bash-language-server",
-            "ANVIL_LSP_SHELL",
         ),
         "md" | "markdown" => (
             vec!["marksman"],
@@ -256,7 +238,6 @@ where
             "markdown",
             vec![".marksman.toml", ".git"],
             "marksman",
-            "ANVIL_LSP_MARKDOWN",
         ),
         "toml" => (
             vec!["taplo"],
@@ -264,7 +245,6 @@ where
             "toml",
             vec!["taplo.toml", ".taplo.toml", "Cargo.toml"],
             "taplo",
-            "ANVIL_LSP_TOML",
         ),
         "html" | "htm" => (
             vec!["vscode-html-language-server"],
@@ -272,7 +252,6 @@ where
             "html",
             vec!["package.json", "index.html"],
             "html language server",
-            "ANVIL_LSP_HTML",
         ),
         "css" => (
             vec!["vscode-css-language-server"],
@@ -280,7 +259,6 @@ where
             "css",
             vec!["package.json"],
             "css language server",
-            "ANVIL_LSP_CSS",
         ),
         "scss" => (
             vec!["vscode-css-language-server"],
@@ -288,7 +266,6 @@ where
             "scss",
             vec!["package.json"],
             "css language server",
-            "ANVIL_LSP_CSS",
         ),
         "less" => (
             vec!["vscode-css-language-server"],
@@ -296,7 +273,6 @@ where
             "less",
             vec!["package.json"],
             "css language server",
-            "ANVIL_LSP_CSS",
         ),
         "zig" => (
             vec!["zls"],
@@ -304,20 +280,11 @@ where
             "zig",
             vec!["build.zig", "build.zig.zon"],
             "zls",
-            "ANVIL_LSP_ZIG",
         ),
         _ => return None,
     };
-    let command = std::env::var_os(env)
-        .or_else(|| std::env::var_os("ANVIL_LSP"))
-        .and_then(|path| {
-            let path = path.to_string_lossy().into_owned();
-            (!path.is_empty()).then_some((path, args.clone(), ToolSource::Environment))
-        })
-        .or_else(|| {
-            command_override(language_id, &args)
-                .map(|(tool, args)| (tool, args, ToolSource::UserCommands))
-        })
+    let command = command_override(language_id, &args)
+        .map(|(tool, args)| (tool, args, ToolSource::UserCommands))
         .or_else(|| {
             find_managed_tool(&candidates)
                 .or_else(|| find_tool_in(&candidates, &managed_tool_directories()))
@@ -723,9 +690,7 @@ mod tests {
         std::fs::write(&project_tsserver, "").expect("project tsserver");
         let source = project.join("src/main.ts");
         std::fs::create_dir_all(source.parent().expect("source parent")).expect("source dir");
-        unsafe { std::env::set_var("ANVIL_LSP_TYPESCRIPT", "typescript-language-server") };
         let project_settings = lsp_settings(&source).expect("typescript");
-        unsafe { std::env::remove_var("ANVIL_LSP_TYPESCRIPT") };
         let project_options = project_settings
             .initialization_options
             .expect("project tsserver options");

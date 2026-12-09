@@ -299,9 +299,6 @@ impl KeymapConfig {
         {
             return Self::from_path(&path);
         }
-        if let Some(preset) = std::env::var_os("ANVIL_KEYMAP_PRESET") {
-            return Self::from_preset(&preset.to_string_lossy());
-        }
         Ok(Self::default())
     }
 

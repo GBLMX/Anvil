@@ -2,10 +2,11 @@
 
 - Status: Accepted; implemented native providers 2026-11-19; managed downloads
   deferred.
-- Version: 1.6.0
+- Version: 1.7.0
 - Implementation: shared source resolver, setup check/plan/apply, setup profile
   filtering, provenance state, language/settings diagnostics, and managed-state
-  discovery landed. Managed downloads remain deferred as documented below.
+  discovery landed. Environment command overrides were removed by ADR-0075 on
+  2026-12-09. Managed downloads remain deferred as documented below.
 - Date: 2026-11-18
 - Related: [ADR-0020](0020-content-addressed-plugin-store.md),
   [ADR-0025](0025-lsp-and-language-breadth.md),
@@ -29,8 +30,8 @@ Anvil reports language readiness but has no setup path:
   full`, so TypeScript/JavaScript and C/C++ syntax were absent; plain local
   builds still use that standard composition;
 - `language-pack-rust` is empty because Rust syntax is always compiled;
-- `[lsp.commands]`, `[lsp.roots.<path>.<lang>] command`, and
-  `ANVIL_LSP_<LANG>`/`ANVIL_LSP` already select explicit server paths;
+- `[lsp.commands]` and `[lsp.roots.<path>.<lang>] command` select explicit
+  server paths; language-server environment overrides are removed.
 - managed plugins already use an XDG data directory, content-addressed storage,
   locks, and atomic state writes.
 
@@ -168,14 +169,12 @@ the `--json` result.
 The setup and readiness surfaces must preserve the existing LSP override order:
 
 1. `[lsp.roots."<root>".<lang>] command` from user settings;
-2. `ANVIL_LSP_<LANG>` or `ANVIL_LSP`;
-3. `[lsp.commands]` from user settings;
-4. Anvil-managed tool directory;
-5. `PATH` and common user tool directories, including mise/asdf shims.
+2. `[lsp.commands]` from user settings;
+3. Anvil-managed tool directory;
+4. `PATH` and common user tool directories, including mise/asdf shims.
 
 The per-root profile is applied last in the current resolver and therefore has
-the highest precedence. The environment override is checked before the global
-`[lsp.commands]` table. Managed tools are inserted only after explicit user
+the highest precedence. Managed tools are inserted only after explicit user
 choices and before generic PATH discovery.
 
 Fallback discovery checks `~/.local/share/mise/shims`, `~/.asdf/shims`,
@@ -313,7 +312,7 @@ without a PATH change.
 Positive:
 
 - Missing tools become actionable without granting startup download authority.
-- Explicit `[lsp.roots]`, `[lsp.commands]`, and environment paths are preserved.
+- Explicit `[lsp.roots]` and `[lsp.commands]` choices are preserved.
 - Per-tool provider order avoids installing stale distro packages when the
   ecosystem provides a better official path.
 - Managed tools remain separate from signed plugins and user shell state.
@@ -381,10 +380,9 @@ Negative:
   non-interactive install.
 - A fake provider test proves `apply` records state only after success and
   returns the documented exit code.
-- Precedence tests cover root profile, environment, global command, managed
-  directory, and PATH, including an invalid explicit path.
-- `doctor` and `:languages` agree when a server is configured through settings
-  or an environment override.
+- Precedence tests cover root profile, global command, managed directory, and
+  PATH, including an invalid explicit path.
+- `doctor` and `:languages` agree when a server is configured through settings.
 - A standard release reports missing TypeScript/JavaScript and C/C++ syntax;
   a full release reports them as available.
 - Managed state writes are locked and atomic; stale state is rejected when the

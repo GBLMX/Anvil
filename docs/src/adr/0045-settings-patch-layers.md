@@ -1,7 +1,7 @@
 # ADR-0045: Sparse Settings Layers, Provenance, and a Metadata Registry
 
 - Status: Accepted; implemented 2026-11-16
-- Version: 1.2.1
+- Version: 1.3.0
 - Implementation: sparse saves, inherited reset, provenance, metadata registry,
   registry-driven overlay, generated settings schema, and sparse export default
   landed
@@ -20,6 +20,9 @@ Anvil's typed settings model has 12 leaf settings across theme, editor, search,
 LSP, and UI groups. The implementation is concentrated in
 `crates/anvil-tui/src/settings.rs` at roughly 1,467 lines, with a second
 settings UI in `settings_ui.rs`.
+
+Historical note: the per-setting environment layer described below was removed
+by ADR-0075 on 2026-12-09; this section records the state at decision time.
 
 The current shape duplicates field knowledge:
 
@@ -67,8 +70,8 @@ The design must preserve these existing decisions:
   ([ADR-0023](0023-internal-capability-closure.md));
 - `anvil-config` is not extracted until a non-TUI consumer or a second settings
   parser exists ([ADR-0024](0024-tui-state-and-domain-boundaries.md));
-- the user file, trusted project file, and environment remain the only layers;
-  the system-wide layer is deferred;
+- the user file and trusted project file remain the only layers; the
+  system-wide layer is deferred;
 - no new runtime dependency is needed for a 64 KiB TOML file.
 
 Prior art supports separating the resolved value, the explicit override, and
@@ -102,9 +105,9 @@ SettingsLayer     origin, path, and optional trust marker for one patch
 resolve()         defaults + layers -> Settings + per-key source map
 ```
 
-Files and environment variables parse into patches and run through the same
-validators. Runtime code continues to read typed `Settings`; it must not query a
-dynamic value map on the render path.
+Files parse into patches and run through the same validators. Runtime code
+continues to read typed `Settings`; it must not query a dynamic value map on the
+render path.
 
 The existing precedence remains:
 
@@ -112,7 +115,6 @@ The existing precedence remains:
 defaults
 < user settings.toml (or the complete ANVIL_SETTINGS override)
 < trusted primary-root project .anvil.toml
-< ANVIL_* environment variables
 ```
 
 `ANVIL_SETTINGS` continues to replace both the user and project files, as
@@ -132,8 +134,8 @@ keys, so a saved file containing an unknown key remains invalid until that key
 is removed.
 
 `:settings-export` exports the sparse user patch by default.
-`:settings-export --effective` exports the resolved values, including
-environment overrides, for diagnostics or machine migration. Import continues
+`:settings-export --effective` exports the resolved values, including retained
+presentation overrides, for diagnostics or machine migration. Import continues
 to validate before writing the user file.
 
 ### 3. Use one field registry for metadata
@@ -141,13 +143,13 @@ to validate before writing the user file.
 Add a `SettingDef` registry with one entry per leaf key:
 
 ```text
-key, dotted path, default, value kind/range, environment name,
-scope policy, UI title/description/group, deprecation/alias metadata
+key, dotted path, default, value kind/range, scope policy,
+UI title/description/group, deprecation/alias metadata
 ```
 
 The registry drives:
 
-- environment parsing and source marking;
+- file parsing and source marking;
 - the settings overlay's rows, labels, descriptions, grouping, validation, and
   reset behavior;
 - save-key selection;
@@ -219,8 +221,8 @@ surface is added.
 
 Positive:
 
-- environment overrides cannot be silently persisted;
-- reset returns to project/environment/default values instead of masking them;
+- removed environment overrides are never persisted by a save or export;
+- reset returns to project/default values instead of masking them;
 - adding a setting has one metadata path and one UI path;
 - `sidebar_percent` and future fields have a completeness test;
 - the schema and docs are generated from the same field metadata;
@@ -245,16 +247,14 @@ Negative:
 ## Verification
 
 - Focused tests:
-  - an env override is absent from the user file after saving an unrelated
-    change;
-  - reset removes the user key and reveals the project value;
-  - reset removes the user key and reveals the environment value;
+  - a removed per-setting environment override neither alters the resolved
+    settings nor appears in the user file after saving;
+  - reset removes the user key and reveals the project or default value;
   - comments and unknown keys survive a sparse save, while the next reload still
     rejects the unknown key;
   - `ANVIL_THEME` is reported as a startup override and does not rewrite the
     file-resolved theme value;
-  - every `SettingsKey` has exactly one `SettingDef`, env name, UI row, and
-    schema entry;
+  - every `SettingsKey` has exactly one `SettingDef`, UI row, and schema entry;
   - `sidebar_percent` is reachable from the registry-driven overlay;
   - `:settings-export` emits a sparse user patch by default and effective values
     with `--effective`.

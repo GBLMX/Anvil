@@ -2,9 +2,10 @@
 
 - Status: Accepted; implemented 2026-11-19; profile ownership amended by
   ADR-0076.
-- Version: 1.1.0
+- Version: 1.3.0
 - Implementation: language scopes, `languages.toml`, generated schemas,
-  `settings check`, overlay filters, registry metadata, and alias normalization landed.
+  `settings check`, overlay filters, registry metadata, and alias normalization
+  landed. Environment-override clauses were removed by ADR-0075 on 2026-12-09.
 - Date: 2026-11-18
 - Related: [ADR-0024](0024-tui-state-and-domain-boundaries.md),
   [ADR-0038](0038-project-settings-trust.md),
@@ -98,20 +99,16 @@ to a Go buffer from changing the process-wide UI or another buffer's behavior.
 
 For global values:
 
-```text
 defaults
   < user settings.toml
   < trusted primary-root .anvil.toml
-  < ANVIL_* environment
 ```
 
 For language-eligible values:
 
-```text
 global resolved value
   < user languages.toml
   < trusted primary-root .anvil/languages.toml
-  < ANVIL_* environment
 ```
 
 The matrix is explicit and tested. The project language layer is allowed only
@@ -121,8 +118,8 @@ do not contribute process settings or language overlays.
 `ANVIL_SETTINGS` keeps its existing complete-override behavior: when it is set,
 the `ANVIL_SETTINGS` file replaces every other file-backed layer. That includes
 the user and project `settings.toml` layers and the user and trusted-project
-`languages.toml` layers. `ANVIL_*` environment variables still apply after it.
-No `ANVIL_LANGUAGES` override is added in this ADR.
+`languages.toml` layers. No per-setting environment layer remains; ADR-0075
+removed it. No `ANVIL_LANGUAGES` override is added in this ADR.
 
 ### 3. Put language overrides in a separate `languages.toml`
 
@@ -177,7 +174,7 @@ schema fragment
 
 The registry drives:
 
-- typed defaults and environment parsing;
+- typed defaults and file parsing;
 - sparse patch validation;
 - generated `settings.schema.json` and `languages.schema.json`;
 - settings overlay rows, labels, descriptions, groups, tabs, and reset values;
@@ -207,7 +204,7 @@ It reports, for both global and language settings:
 - every field's effective value, explicit value, and source;
 - parse and schema errors with file and line/column;
 - unknown keys, deprecated aliases, and disallowed project/language keys;
-- environment overrides and startup-only overrides.
+- startup-only presentation overrides.
 
 `anvil doctor` remains installation/runtime diagnostics. `:config-reload`
 remains the explicit apply operation; this ADR does not add file watching or
@@ -222,7 +219,7 @@ The three-tab settings overlay remains. Add:
 - an explicit "effective" versus "explicit override" view;
 - modified markers and inherited reset;
 - source labels that distinguish user, trusted project, language user,
-  language project, environment, and startup override;
+  language project, and startup override;
 - actions to open the user/project settings file and copy a setting key.
 
 The overlay does not become a VS Code-style settings center, profile manager, or
@@ -269,8 +266,8 @@ Negative:
 
 Focused tests and checks:
 
-- precedence matrix for default, user, trusted project, language user, language
-  project, and environment values;
+- precedence matrix for default, user, trusted project, language user, and
+  language project values;
 - two buffers with different languages resolve different `BufferSettings`
   without changing global `Settings`;
 - untrusted or secondary-root project language files are ignored with a path
@@ -286,8 +283,7 @@ Focused tests and checks:
 - sparse save preserves comments and unknown keys, and reload still rejects the
   unknown key;
 - `ANVIL_SETTINGS` ignores both user/project `settings.toml` and
-  user/project `languages.toml` layers while `ANVIL_*` environment variables
-  still apply;
+  user/project `languages.toml` layers;
 - no language override is written into the user settings or project files by
   reset or save;
 - language overlay resolution does not run on the render path.

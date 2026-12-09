@@ -33,8 +33,8 @@ worker owns process startup, gateway access, and lifecycle.
 
 Root markers: `latexmkrc`, `.latexmkrc`, `Tectonic.toml`, `main.tex`, `.git`.
 
-`ANVIL_LSP_LATEX` may override the tool path. Otherwise the provider returns
-`texlab`, resolved through the existing LSP startup path.
+The provider returns `texlab`, resolved through the existing LSP startup path.
+An explicit `[lsp.profiles]` or `[lsp.commands]` entry can select another tool.
 
 ### 3. Scope
 

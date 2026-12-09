@@ -1,6 +1,5 @@
 //! Typst language-tooling provider.
 
-use std::env;
 use std::path::Path;
 
 use anvil_module::language::{LanguageServerSpec, LanguageToolingService};
@@ -33,10 +32,7 @@ impl LanguageToolingService for TypstToolingService {
             .unwrap_or_default()
             .to_ascii_lowercase();
         let (language_id, root_markers) = Self::server_for_extension(&extension)?;
-        let tool = env::var_os("ANVIL_LSP_TYPST")
-            .filter(|value| !value.is_empty())
-            .map(|value| value.to_string_lossy().into_owned())
-            .unwrap_or_else(|| "tinymist".to_owned());
+        let tool = "tinymist".to_owned();
         Some(LanguageServerSpec {
             tool,
             args: vec!["lsp".to_owned()],
