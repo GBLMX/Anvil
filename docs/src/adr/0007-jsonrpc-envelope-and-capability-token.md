@@ -96,6 +96,29 @@ Phase 0.6 bootstrap note:
   consumption. Control-socket registration and inherited-fd delivery replace
   the bootstrap flag before untrusted plugin deployment.
 
+Gateway session token classes (implementation note):
+
+- The bootstrap/editor token from `-token-sha256` is consumed by the first
+  successful handshake. It is also the bootstrap identity for installer-role
+  package RPCs.
+- A reusable file-worker token may keep the configured `fs.*`, watch, fetch, and
+  exec permissions. `-lsp-token-sha256` remains its legacy flag name.
+- A reusable LSP control token is supplied by
+  `-lsp-control-token-sha256` or `ANVIL_LSP_CONTROL_TOKEN_SHA256`. It has no
+  file, watch, fetch, or exec permissions and may only use `lsp.start`,
+  `lsp.send`, and `lsp.stop`.
+- All three hashes are verifiers. All-zero hashes are rejected at startup;
+  duplicate hashes are rejected; and all three hashes are reserved against
+  `plugin.register`.
+- A gateway started without an LSP control token is in legacy single-token
+  mode: its worker token may start LSP so an older TUI remains usable. A new TUI
+  tries the control token first and falls back to the worker token when that
+  connection fails; a new gateway then denies `lsp.start` to the worker fallback
+  because a control token is configured.
+- The LSP control token's `lsp.*` scope is RPC authority, not OS-level least
+  privilege. With `-no-sandbox-lsp`, `lsp.start` still executes the requested
+  tool; the raw token remains confined to the TUI process.
+
 ### 3. Handshake
 
 Before any API method, each plugin connection sends:

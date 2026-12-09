@@ -259,6 +259,34 @@ func TestPluginRegistrationAndRevoke(t *testing.T) {
 	}
 }
 
+func TestPluginRegistrationRejectsReservedTokenHashes(t *testing.T) {
+	workerToken := strings.Repeat("w", 32)
+	lspToken := strings.Repeat("l", 32)
+	_, socket := startGatewayWithConfig(t, Config{
+		Workspace:         t.TempDir(),
+		WorkerTokenSHA256: sha256.Sum256([]byte(workerToken)),
+		LSPTokenSHA256:    sha256.Sum256([]byte(lspToken)),
+	})
+	editor := dialGateway(t, socket)
+	if response := sendRequest(t, editor, "hello", "session.hello", helloRequestParams(testToken)); response.Error != nil {
+		t.Fatalf("editor handshake: %+v", response.Error)
+	}
+	for name, hash := range map[string][32]byte{
+		"editor": sha256.Sum256([]byte(testToken)),
+		"worker": sha256.Sum256([]byte(workerToken)),
+		"lsp":    sha256.Sum256([]byte(lspToken)),
+	} {
+		response := sendRequest(t, editor, "register-"+name, "plugin.register", map[string]any{
+			"plugin_id":    "reserved-" + name,
+			"token_sha256": hex.EncodeToString(hash[:]),
+			"permissions":  []string{"fs.read:**"},
+		})
+		if response.Error == nil || response.Error.Code != -32002 || response.Error.Message != "reserved token hash" {
+			t.Fatalf("%s reserved hash error = %+v", name, response.Error)
+		}
+	}
+}
+
 func TestPreHandshakeMethodsRequireSession(t *testing.T) {
 	socket := startGatewayAt(t, t.TempDir(), nil)
 	conn := dialGateway(t, socket)

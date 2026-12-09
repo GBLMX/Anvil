@@ -382,6 +382,66 @@ mod tests {
     }
 
     #[test]
+    fn control_token_failure_falls_back_to_worker_without_retry_delay() {
+        let directory = tempfile::tempdir().expect("tempdir");
+        let socket = directory.path().join("gateway.sock");
+        let listener = anvil_ipc::Listener::bind(&socket).expect("bind fake gateway");
+        let server = std::thread::spawn(move || {
+            const WORKER_TOKEN: &str = "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI";
+            for _ in 0..101 {
+                let mut connection = listener.accept().expect("accept");
+                let frame = connection.recv().expect("recv").expect("frame");
+                let request: serde_json::Value = serde_json::from_slice(&frame).expect("request");
+                let worker = request["params"]["token"] == WORKER_TOKEN;
+                let response = if worker {
+                    serde_json::json!({
+                        "jsonrpc": "2.0",
+                        "id": request["id"],
+                        "result": {"ok": true},
+                    })
+                } else {
+                    serde_json::json!({
+                        "jsonrpc": "2.0",
+                        "id": request["id"],
+                        "error": {"code": -32001, "message": "unauthorized"},
+                    })
+                };
+                connection
+                    .send(&serde_json::to_vec(&response).expect("response"))
+                    .expect("send");
+                if worker {
+                    return;
+                }
+            }
+            panic!("worker token never observed");
+        });
+        let child = Command::new("sh")
+            .args(["-c", "sleep 5"])
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .expect("test child");
+        let mut session = GatewaySession {
+            child,
+            socket: Some(socket),
+            worker_token: [2; 32],
+            lsp_token: [1; 32],
+            initial_worker: None,
+            stopped: false,
+        };
+        let started = Instant::now();
+        let _client = session.connect_lsp().expect("worker fallback");
+        let elapsed = started.elapsed();
+        server.join().expect("fake gateway");
+        drop(session);
+        assert!(
+            elapsed < Duration::from_millis(500),
+            "worker fallback took {elapsed:?}"
+        );
+    }
+
+    #[test]
     fn path_resolved_gateway_finds_runner_beside_it() {
         let directory = tempfile::tempdir().expect("tempdir");
         let gateway = directory.path().join("anvil-gateway");

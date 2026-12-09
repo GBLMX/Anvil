@@ -28,9 +28,9 @@ post-`0.5.0` feature line.
   time out, and a frame that starts but stalls is still dropped.
 
 ### Security
-- Gateway file workers now use a dedicated worker token; LSP control tokens
-  carry only `lsp.*` and no longer inherit the file, watch, fetch, or exec
-  permissions.
+- Gateway file workers use a dedicated worker token. LSP control tokens have no
+  file, watch, fetch, or exec RPC permissions; with `-no-sandbox-lsp` they can
+  still start the selected external LSP process.
 
 
 ## [0.8.0] - 2026-12-08
