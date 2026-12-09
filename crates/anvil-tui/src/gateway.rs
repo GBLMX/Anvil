@@ -11,7 +11,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use anvil_ipc::GatewayClient;
+use anvil_ipc::{ClientError, GatewayClient};
 use sha2::{Digest, Sha256};
 
 /// A running gateway child plus its socket path.
@@ -210,7 +210,12 @@ impl GatewaySession {
             }
             match GatewayClient::connect(&socket, token) {
                 Ok(client) => return Ok(client),
-                Err(error) => last_error = error.to_string(),
+                Err(error) => {
+                    if !connect_error_is_retryable(&error) {
+                        return Err(error.to_string());
+                    }
+                    last_error = error.to_string();
+                }
             }
             thread::sleep(Duration::from_millis(20));
         }
@@ -348,6 +353,10 @@ fn hex(bytes: &[u8]) -> String {
     result
 }
 
+fn connect_error_is_retryable(error: &ClientError) -> bool {
+    matches!(error, ClientError::Io(_) | ClientError::Frame(_))
+}
+
 #[cfg(all(test, unix))]
 mod tests {
     use super::*;
@@ -359,6 +368,17 @@ mod tests {
         let mut permissions = std::fs::metadata(path).expect("metadata").permissions();
         permissions.set_mode(0o755);
         std::fs::set_permissions(path, permissions).expect("mode");
+    }
+
+    #[test]
+    fn rpc_rejections_are_not_retried() {
+        assert!(!connect_error_is_retryable(&ClientError::Rpc {
+            code: -32001,
+            message: "unauthorized".to_owned(),
+        }));
+        assert!(connect_error_is_retryable(&ClientError::Io(
+            std::io::ErrorKind::ConnectionRefused
+        )));
     }
 
     #[test]

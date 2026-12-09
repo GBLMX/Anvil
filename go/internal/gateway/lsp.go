@@ -55,13 +55,14 @@ type lspSendParams struct {
 func (s *Server) lspStart(ctx context.Context, req request, state *connectionState) (any, *rpcError) {
 	state.mu.Lock()
 	handshaken := state.handshaken
+	isEditor := state.isEditor
 	lspAuthorized := state.lspAuthorized
 	workerAuthorized := state.workerAuthorized
 	state.mu.Unlock()
 	// A gateway without a dedicated LSP control token runs in legacy
 	// single-token mode; let its worker token start LSP.
 	legacyWorker := workerAuthorized && s.cfg.LSPTokenSHA256 == [32]byte{}
-	authorized := handshaken && (state.isEditor || lspAuthorized || legacyWorker)
+	authorized := handshaken && (isEditor || lspAuthorized || legacyWorker)
 	if !handshaken {
 		return nil, &rpcError{Code: -32003, Message: "session required"}
 	}
