@@ -7,6 +7,7 @@ cd "$root"
 # Legacy owners are explicit as file:count so adding a new thread or
 # unbounded channel inside an already-migrated file still fails. Shrink
 # these counts as workers migrate.
+# gateway.rs is the cfg(test) fake server used by the auth-fallback test.
 allowed_threads="
 crates/anvil-control/src/lib.rs:2
 crates/anvil-ipc/src/client.rs:7
@@ -22,6 +23,7 @@ crates/anvil-tui/src/debug_panel.rs:1
 crates/anvil-tui/src/debugger.rs:1
 crates/anvil-tui/src/plugin_document.rs:1
 crates/anvil-tui/src/task_runner.rs:1
+crates/anvil-tui/src/gateway.rs:1
 crates/anvil-tui/src/tests/gateway_multi_root.rs:1
 crates/anvil-tui/src/tests/interaction.rs:1
 crates/anvil-workspace/src/lib.rs:10
