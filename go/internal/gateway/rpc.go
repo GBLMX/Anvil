@@ -232,6 +232,7 @@ func (s *Server) hello(req request, state *connectionState) (any, *rpcError) {
 			return nil, &rpcError{Code: -32001, Message: "unauthorized"}
 		}
 		s.tokenUsed = true
+		state.isBootstrap = true
 		state.isEditor = s.cfg.Role == "editor"
 		s.tokenMu.Unlock()
 	} else if s.cfg.WorkerTokenSHA256 != [32]byte{} && subtle.ConstantTimeCompare(hash[:], s.cfg.WorkerTokenSHA256[:]) == 1 {

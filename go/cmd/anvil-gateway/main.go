@@ -106,19 +106,18 @@ func main() {
 		fmt.Fprintln(os.Stderr, "anvil-gateway: -socket, -workspace, and -token-sha256 are required")
 		os.Exit(2)
 	}
-	hash, err := hex.DecodeString(*tokenHash)
-	if err != nil || len(hash) != 32 {
-		fmt.Fprintln(os.Stderr, "anvil-gateway: -token-sha256 must be 64 hex characters")
+	tokenHashValue, err := parseTokenHash(*tokenHash, "-token-sha256")
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "anvil-gateway: %v\n", err)
 		os.Exit(2)
 	}
 	var workerHash [32]byte
 	if *workerTokenHash != "" {
-		decoded, err := hex.DecodeString(*workerTokenHash)
-		if err != nil || len(decoded) != 32 {
-			fmt.Fprintln(os.Stderr, "anvil-gateway: -lsp-token-sha256 must be 64 hex characters")
+		workerHash, err = parseTokenHash(*workerTokenHash, "-lsp-token-sha256")
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "anvil-gateway: %v\n", err)
 			os.Exit(2)
 		}
-		copy(workerHash[:], decoded)
 	}
 	controlToken := *lspControlTokenHash
 	if controlToken == "" {
@@ -126,12 +125,11 @@ func main() {
 	}
 	var lspHash [32]byte
 	if controlToken != "" {
-		decoded, err := hex.DecodeString(controlToken)
-		if err != nil || len(decoded) != 32 {
-			fmt.Fprintln(os.Stderr, "anvil-gateway: LSP control token must be 64 hex characters")
+		lspHash, err = parseTokenHash(controlToken, "LSP control token")
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "anvil-gateway: %v\n", err)
 			os.Exit(2)
 		}
-		copy(lspHash[:], decoded)
 	}
 	workspacePath, err := filepath.Abs(*workspace)
 	if err != nil {
@@ -201,7 +199,7 @@ func main() {
 		Workspace:         workspacePath,
 		PluginID:          *pluginID,
 		Role:              *role,
-		TokenSHA256:       [32]byte(hash),
+		TokenSHA256:       tokenHashValue,
 		WorkerTokenSHA256: workerHash,
 		LSPTokenSHA256:    lspHash,
 		Permissions:       granted,
@@ -304,4 +302,17 @@ func splitPermissions(value string) []string {
 		}
 	}
 	return permissions
+}
+
+func parseTokenHash(value, label string) ([32]byte, error) {
+	decoded, err := hex.DecodeString(value)
+	if err != nil || len(decoded) != 32 {
+		return [32]byte{}, fmt.Errorf("%s must be 64 hex characters", label)
+	}
+	var hash [32]byte
+	copy(hash[:], decoded)
+	if hash == ([32]byte{}) {
+		return [32]byte{}, fmt.Errorf("%s must not be all zeros", label)
+	}
+	return hash, nil
 }

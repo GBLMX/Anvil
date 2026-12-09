@@ -292,6 +292,7 @@ type connectionState struct {
 	handshaken       bool
 	handshakeTimer   *time.Timer
 	isEditor         bool
+	isBootstrap      bool
 	lspAuthorized    bool
 	workerAuthorized bool
 	pluginID         string

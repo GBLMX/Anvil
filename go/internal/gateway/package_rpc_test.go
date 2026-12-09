@@ -93,7 +93,7 @@ func TestPackageInstallRequiresReviewedDigestAndTrust(t *testing.T) {
 	})
 	trustPath := filepath.Join(root, "trust.json")
 	server := &Server{cfg: Config{Store: store, TrustStorePath: trustPath, Role: "installer"}}
-	editor := &connectionState{handshaken: true, isEditor: true}
+	editor := &connectionState{handshaken: true, isEditor: true, isBootstrap: true}
 
 	if _, rpcErr := server.packageInstall(installRequest(t, packagePath, signaturePath, publicKey, "00"), editor); rpcErr == nil || rpcErr.Code != -32009 {
 		t.Fatalf("wrong digest: got %+v", rpcErr)
@@ -243,6 +243,36 @@ func TestPackageRoleBoundaries(t *testing.T) {
 	}
 }
 
+func TestInstallerRPCsRequireBootstrap(t *testing.T) {
+	server := &Server{cfg: Config{Role: "installer"}}
+	state := &connectionState{handshaken: true, isEditor: true}
+	if _, rpcErr := server.packageInstall(request{}, state); rpcErr == nil || rpcErr.Code != -32003 {
+		t.Fatalf("non-bootstrap install = %+v, want role rejection", rpcErr)
+	}
+}
+
+func TestInstallerHelloSetsBootstrapIdentity(t *testing.T) {
+	server := &Server{cfg: Config{
+		TokenSHA256: sha256.Sum256([]byte(testToken)),
+		Role:        "installer",
+	}}
+	state := &connectionState{}
+	params, err := json.Marshal(helloRequestParams(testToken))
+	if err != nil {
+		t.Fatalf("hello params: %v", err)
+	}
+	if _, rpcErr := server.hello(request{Params: params}, state); rpcErr != nil {
+		t.Fatalf("hello: %+v", rpcErr)
+	}
+	state.mu.Lock()
+	bootstrap := state.isBootstrap
+	editor := state.isEditor
+	state.mu.Unlock()
+	if !bootstrap || editor {
+		t.Fatalf("installer identity bootstrap=%v editor=%v", bootstrap, editor)
+	}
+}
+
 func TestPackageInspectReturnsManifestAndDigest(t *testing.T) {
 	root := t.TempDir()
 	packagePath, signaturePath, publicKey, digest := testPackage(t, root)
@@ -265,7 +295,7 @@ func TestPackageInspectReturnsManifestAndDigest(t *testing.T) {
 	}
 	result, rpcErr := server.packageInspect(
 		request{Params: params},
-		&connectionState{handshaken: true},
+		&connectionState{handshaken: true, isBootstrap: true},
 	)
 	if rpcErr != nil {
 		t.Fatalf("inspect: %+v", rpcErr)

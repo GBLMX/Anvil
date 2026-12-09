@@ -51,7 +51,7 @@ type pkgPluginParams struct {
 
 func (s *Server) requireRole(state *connectionState, role string) *rpcError {
 	state.mu.Lock()
-	authorized := state.handshaken && s.cfg.Role == role
+	authorized := state.handshaken && state.isBootstrap && s.cfg.Role == role
 	state.mu.Unlock()
 	if !authorized {
 		return &rpcError{Code: -32003, Message: role + " session required"}
