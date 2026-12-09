@@ -1,7 +1,7 @@
 # ADR-0091: Luau-First Plugin Portfolio and API Sequencing
 
 - Status: Proposed; not implemented
-- Version: 1.0.0
+- Version: 1.1.0
 - Date: 2026-12-09
 - Owner: @GBLMX
 - Review after: 2027-06-07
@@ -98,12 +98,17 @@ terminal, DAP, file tree, or fuzzy-finder features.
 
 After the reference plugins pass host and UI tests, add:
 
-- `scaffold`: fixed project/module/test templates through `sys.create_dir` /
-  `sys.write_file`;
 - `env-complete`: read `.env`/project config and expose completion candidates;
 - `issue-link`: fetch issue/PR metadata through an allowlisted host and insert a
   reference;
 - `project-notes`: fixed project-specific inserts from the current selection.
+
+The second wave uses only v1 methods. `scaffold` is deferred until an additive
+API version adds `sys.write_file` (API 1.1 or later): v1 exposes
+`sys.read_file`, `sys.create_dir`, `sys.rename`, `sys.remove`, `sys.copy`, and
+`sys.remove_all`, but not `sys.write_file`. Adding file writes requires an
+additive method, `fs.write` permission, generated bindings, and
+failure/permission tests.
 
 These remain zero-argument commands or data-only completion providers. They do
 not add a prompt UI, a custom panel, or arbitrary process execution.
@@ -183,7 +188,7 @@ API. “Rewrite it as a plugin” is not a maturity strategy.
 - Five reference plugins pass host tests, permission tests, stale-revision
   tests, and a real TUI/PTY smoke.
 - At least one completion, one command/edit, one event, one network, and one
-  filesystem plugin exist.
+  filesystem-read plugin (`env-complete`) exist.
 - Every plugin declares minimal permissions and no direct I/O.
 - No reference plugin requires an API method that is not in v1.
 - The API gaps exposed by the portfolio are documented and, if accepted, become
