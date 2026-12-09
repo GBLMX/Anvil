@@ -16,7 +16,8 @@ import tempfile
 
 def read_key(path: str) -> bytes:
     try:
-        raw = bytes.fromhex(open(path, encoding="utf-8").read().strip())
+        with open(path, encoding="utf-8") as file:
+            raw = bytes.fromhex(file.read().strip())
     except (OSError, ValueError) as error:
         raise SystemExit(f"{path}: {error}") from error
     if len(raw) != 32:

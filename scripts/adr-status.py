@@ -71,9 +71,8 @@ def field(lines: list[str], name: str) -> str:
         value = [line.split(":", 1)[1].strip()]
         for continuation in lines[index + 1 :]:
             if (
-                continuation.startswith("## ")
+                continuation.startswith(("## ", "- "))
                 or not continuation.strip()
-                or continuation.startswith("- ")
             ):
                 break
             value.append(continuation.strip())
@@ -205,9 +204,7 @@ def check(
             for name, value in (("Owner", owner), ("Review after", review))
             if not value
         ]
-        if int(number) >= REQUIRED_METADATA_FROM and missing:
-            warnings.append(f"ADR-{number}: missing {' and '.join(missing)}")
-        elif missing and (owner or review):
+        if missing and (int(number) >= REQUIRED_METADATA_FROM or owner or review):
             warnings.append(f"ADR-{number}: missing {' and '.join(missing)}")
         if review:
             try:
