@@ -157,6 +157,11 @@
 - [ADR-0084: Palette-First Visual Surface and UI Polish Discipline](adr/0084-palette-first-visual-surface.md)
 - [ADR-0085: Declarative Tool Catalog and Runtime Guarantees](adr/0085-tool-catalog-and-runtime-guarantees.md)
 - [ADR-0086: ADR Ownership and Review-After Metadata](adr/0086-adr-ownership-and-review.md)
+- [ADR-0087: Configurable Line Numbers and Document-Scoped Folding](adr/0087-line-number-modes-and-document-scoped-folding.md)
+- [ADR-0088: TUI Render Pipeline and Visual Capability Boundary](adr/0088-tui-render-pipeline-and-visual-capability-boundary.md)
+- [ADR-0089: Feature Maturity Targets and Anvil Positioning](adr/0089-feature-maturity-targets-and-anvil-positioning.md)
+- [ADR-0090: Rust, Go, and Luau Placement Boundaries](adr/0090-rust-go-luau-placement-boundaries.md)
+- [ADR-0091: Luau-First Plugin Portfolio and API Sequencing](adr/0091-luau-first-plugin-portfolio-and-api-sequencing.md)
 
 # History
 

@@ -92,6 +92,11 @@ their decision sections.
 | [0084](0084-palette-first-visual-surface.md) | Palette-first visual surface and UI polish discipline | Accepted; implementation pending |
 | [0085](0085-tool-catalog-and-runtime-guarantees.md) | Declarative tool catalog and runtime guarantees | Accepted; implementation pending |
 | [0086](0086-adr-ownership-and-review.md) | ADR ownership and review-after metadata | Accepted; implemented 2026-12-08; legacy Owner/Review-after backfill continues opportunistically until 2027-01-31 |
+| [0087](0087-line-number-modes-and-document-scoped-folding.md) | Configurable line numbers and document-scoped folding | Proposed; not implemented |
+| [0088](0088-tui-render-pipeline-and-visual-capability-boundary.md) | TUI render pipeline and visual capability boundary | Proposed; not implemented |
+| [0089](0089-feature-maturity-targets-and-anvil-positioning.md) | Feature maturity targets and Anvil positioning | Proposed; not implemented |
+| [0090](0090-rust-go-luau-placement-boundaries.md) | Rust, Go, and Luau placement boundaries | Proposed; not implemented |
+| [0091](0091-luau-first-plugin-portfolio-and-api-sequencing.md) | Luau-first plugin portfolio and API sequencing | Proposed; not implemented |
 
 ## Status Tracking
 
