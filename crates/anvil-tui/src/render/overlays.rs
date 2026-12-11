@@ -413,9 +413,11 @@ pub(crate) fn render_overlays(model: &Model, frame: &mut Frame, area: Rect) {
             ]));
         }
         let (label, empty) = match palette.mode {
-            crate::state::CommandPaletteMode::All => ("Commands", "no commands"),
-            crate::state::CommandPaletteMode::History => ("Command history", "no command history"),
-            crate::state::CommandPaletteMode::Keybinds => {
+            crate::command_palette::CommandPaletteMode::All => ("Commands", "no commands"),
+            crate::command_palette::CommandPaletteMode::History => {
+                ("Command history", "no command history")
+            }
+            crate::command_palette::CommandPaletteMode::Keybinds => {
                 ("Keymapped commands", "no keymapped commands")
             }
         };

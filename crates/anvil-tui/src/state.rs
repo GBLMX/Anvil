@@ -470,39 +470,7 @@ pub(crate) struct PreviewState {
     pub(crate) syntax: anvil_syntax::SyntaxCache,
 }
 
-#[derive(Debug, Clone)]
-pub(crate) struct CommandPaletteItem {
-    pub(crate) id: String,
-    pub(crate) label: String,
-    pub(crate) title: String,
-    pub(crate) detail: String,
-    pub(crate) group: String,
-    pub(crate) key: Option<String>,
-    pub(crate) recent: bool,
-    pub(crate) plugin_id: Option<String>,
-    pub(crate) theme: Option<&'static str>,
-}
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(crate) enum CommandPaletteMode {
-    #[default]
-    All,
-    History,
-    Keybinds,
-}
-
-#[derive(Debug, Clone)]
-pub(crate) struct CommandPaletteState {
-    pub(crate) table: SelectionTable<CommandPaletteItem>,
-    pub(crate) theme_picker: theme_picker::ThemePicker,
-    pub(crate) mode: CommandPaletteMode,
-}
-
-impl SelectionItem for CommandPaletteItem {
-    fn label(&self) -> &str {
-        &self.label
-    }
-}
+use crate::command_palette::CommandPaletteState;
 
 pub(crate) struct LocationPanelState {
     pub(crate) stdin_locations: Vec<pipe_locations::PipeLocation>,

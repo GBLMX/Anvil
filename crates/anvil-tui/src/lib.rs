@@ -72,7 +72,6 @@ mod surface;
 mod theme_browser;
 mod theme_picker;
 mod workspace_control;
-use anvil_tui_kit::{SelectionItem, SelectionTable};
 pub use anvil_workspace::roots as workspace_roots;
 mod pkg_install;
 mod plugin_activation;

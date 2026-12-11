@@ -481,7 +481,10 @@ fn command_history_and_keymap_shortcuts_open_the_expected_surfaces() {
     handle_event(&mut model, key(KeyCode::Char(' ')));
     handle_event(&mut model, key(KeyCode::Char(':')));
     let palette = model.overlays.command_palette.as_ref().expect("history");
-    assert_eq!(palette.mode, crate::state::CommandPaletteMode::History);
+    assert_eq!(
+        palette.mode,
+        crate::command_palette::CommandPaletteMode::History
+    );
     model.close_command_palette();
 
     handle_event(&mut model, key(KeyCode::Char(' ')));
@@ -491,7 +494,10 @@ fn command_history_and_keymap_shortcuts_open_the_expected_surfaces() {
     model.close_help();
     model.execute_command("keybinds");
     let palette = model.overlays.command_palette.as_ref().expect("keybinds");
-    assert_eq!(palette.mode, crate::state::CommandPaletteMode::Keybinds);
+    assert_eq!(
+        palette.mode,
+        crate::command_palette::CommandPaletteMode::Keybinds
+    );
 }
 
 #[test]

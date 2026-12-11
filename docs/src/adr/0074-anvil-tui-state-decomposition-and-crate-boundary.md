@@ -1,6 +1,6 @@
 # ADR-0074: Anvil-TUI State Decomposition and Crate Boundary
 
-- Status: Accepted; partially implemented: dependency-direction gate landed; state/page extraction pending
+- Status: Accepted; partially implemented: dependency-direction gate and command-palette page state landed; remaining page/domain extraction pending
 - Date: 2026-11-24
 - Related: [ADR-0013](0013-kernel-distribution-boundary.md),
   [ADR-0024](0024-tui-state-and-domain-boundaries.md),
@@ -284,6 +284,11 @@ composition-root exception for `anvil-mod-workspace-index`.
 `anvil-session` no longer depends on `anvil-control`. The workspace Git parser
 tests moved to `anvil-mod-git`. State/page extraction and the theme preview
 guard remain pending.
+
+The command-palette page state, item/mode types, selection, refresh, and
+recents ownership moved into `command_palette.rs` on 2026-12-11. `state.rs`
+keeps only a re-export for existing callers; `Model` retains the composition
+glue. Its state-only tests construct `CommandPaletteState` without `Model`.
 
 ## Supersession note
 
