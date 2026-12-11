@@ -180,7 +180,7 @@ mod tests {
         assert!(lua.contains("syntax: yes"), "{text}");
         #[cfg(not(feature = "official-language-lua"))]
         assert!(lua.contains("syntax: missing"), "{text}");
-        assert!(lua.contains("lsp: lua-language-server"), "{text}");
+        assert!(lua.contains("lsp: not configured"), "{text}");
         assert!(text.contains("Packs are build-time compositions"), "{text}");
         let java = text.split("\nJava\n").nth(1).expect("java section");
         assert!(java.contains("syntax: missing"), "{text}");
