@@ -55,6 +55,12 @@ printf 'package main\n\nfunc main() {}\n' >"$workspace/main.go"
 printf '[package]\nname = "lsp-smoke"\nversion = "0.1.0"\nedition = "2021"\n' >"$workspace/Cargo.toml"
 printf 'module example.com/lsp-smoke\n\ngo 1.23\n' >"$workspace/go.mod"
 
+jdtls_bin="$(command -v jdtls)"
+settings_file="$root/settings.toml"
+printf '[lsp.profiles.java]\nextensions = ["java"]\ncommand = "%s"\nlabel = "jdtls"\n' "$jdtls_bin" >"$settings_file"
+
+export ANVIL_SETTINGS="$settings_file"
+
 export XDG_RUNTIME_DIR="$runtime"
 export XDG_STATE_HOME="$state"
 export ANVIL_SKIP_TERMINAL_QUERY=1

@@ -43,7 +43,7 @@ The selected profile and capability details are included in
 | `landlock` | Landlock or seccomp | error only when neither is available |
 | `sandbox` | structured capability report | warn when plugin/exec is degraded; error when untrusted plugins are disabled |
 | `lsp` | no | warn when no supported server is on `PATH` |
-| `lsp-catalog` | no | warn when reducing the built-in catalog would drop non-core profiles without explicit `[lsp.profiles]` coverage, or when an explicit profile executable is missing |
+| `lsp-catalog` | no | reports the five core built-in groups and explicit profile coverage; warns when an explicit profile executable is missing |
 | `tool-catalog` | no | reports declared LSP/formatter/DAP/test catalog counts |
 | `environment-matrix` | no | reports terminal/color/remote/sandbox/runtime row; warns on degraded rows |
 

@@ -81,7 +81,7 @@ their decision sections.
 | [0073](0073-tui-motion-and-transition-boundary.md) | TUI motion and transition boundary | Accepted; overlay and alert enter fades implemented; TachyonFX deferred |
 | [0074](0074-anvil-tui-state-decomposition-and-crate-boundary.md) | Anvil-TUI state decomposition, dependency direction, and conditional crate extraction | Accepted; partially implemented: dependency-direction gate landed; state/page extraction pending |
 | [0075](0075-settings-environment-compatibility-surface.md) | Settings environment compatibility surface | Accepted; implemented 2026-12-09 |
-| [0076](0076-built-in-lsp-profile-scope.md) | Built-in LSP profile scope | Accepted; partially implemented: explicit/setup profiles and doctor catalog diff landed 2026-12-02; catalog reduction pending |
+| [0076](0076-built-in-lsp-profile-scope.md) | Built-in LSP profile scope | Accepted; implemented 2026-12-11: core-only built-in catalog, explicit/setup profiles, and doctor reporting landed |
 | [0077](0077-benchmark-only-text-backends.md) | Benchmark-only text backends | Accepted; implemented 2026-11-24 |
 | [0078](0078-gateway-authorization-scopes-and-audit.md) | Gateway authorization scopes, trust sources, and audit | Proposed; not scheduled for 0.8.0; implementation deferred to the plugin platform after the release candidate exits (ADR-0021, ADR-0034, ADR-0058, ADR-0070) |
 | [0079](0079-document-view-ownership-for-tui-buffers.md) | Document and view ownership for TUI buffers | Accepted; shared document/view store implemented 2026-11-27 |

@@ -318,6 +318,29 @@ pub fn lsp_tools() -> impl Iterator<Item = &'static ToolSpec> {
         .iter()
         .filter(|tool| tool.kind == ToolKind::Lsp)
 }
+/// Whether an LSP entry is part of the default built-in catalog.
+///
+/// ADR-0076 keeps Rust, Go, Python, TypeScript/JavaScript, and C/C++ in the
+/// default catalog; every other LSP entry is explicit-only.
+pub fn is_default_builtin(tool: &ToolSpec) -> bool {
+    matches!(
+        tool.id,
+        "lsp-rust"
+            | "lsp-go"
+            | "lsp-python"
+            | "lsp-typescript"
+            | "lsp-tsx"
+            | "lsp-javascript"
+            | "lsp-jsx"
+            | "lsp-c"
+            | "lsp-cpp"
+    )
+}
+
+/// Iterate over the default built-in LSP entries.
+pub fn default_lsp_tools() -> impl Iterator<Item = &'static ToolSpec> {
+    lsp_tools().filter(|tool| is_default_builtin(tool))
+}
 
 /// Find the LSP entry for a file extension.
 pub fn lsp_tool_for_extension(extension: &str) -> Option<&'static ToolSpec> {
@@ -406,6 +429,27 @@ mod tests {
             Some("pyright-langserver")
         );
         assert!(tools_for_language("rust").any(|tool| tool.kind == ToolKind::Test));
+    }
+
+    #[test]
+    fn default_builtin_lsp_is_core_only() {
+        let default_ids = default_lsp_tools().map(|tool| tool.id).collect::<Vec<_>>();
+        assert_eq!(default_ids.len(), 9);
+        for id in [
+            "lsp-haskell",
+            "lsp-java",
+            "lsp-lua",
+            "lsp-json",
+            "lsp-yaml",
+            "lsp-shell",
+            "lsp-markdown",
+            "lsp-toml",
+            "lsp-html",
+            "lsp-css",
+            "lsp-zig",
+        ] {
+            assert!(!default_ids.contains(&id), "{id} must be explicit-only");
+        }
     }
 
     #[test]

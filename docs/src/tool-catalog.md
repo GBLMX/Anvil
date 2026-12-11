@@ -31,10 +31,14 @@ language id, or extension change must update both sides together.
 ## LSP entries
 
 All LSP entries are optional and use search-path discovery during setup/doctor.
+Only Rust, Go, Python, TypeScript/JavaScript, and C/C++ are in the default
+built-in catalog. Every other row, including Haskell, is explicit-only:
+configure `[lsp.profiles]` or select it with `anvil setup --profile`.
+`:languages` reports unconfigured moved profiles as "not configured".
 Resolution keeps the ADR-0076 order: module provider, explicit user profile,
-then the built-in catalog.
+then the core built-in catalog.
 
-| Language | Extensions | Built-in executable |
+| Language | Extensions | Executable |
 |---|---|---|
 | Rust | `rs` | `rust-analyzer` |
 | Haskell | `hs`, `lhs` | `haskell-language-server-wrapper` |

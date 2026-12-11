@@ -240,8 +240,8 @@ composition unless `full` is selected. `--all-features` also selects it.
   supplies a `tinymist` profile for Typst; `.typ` files get Tree-sitter
   highlighting through the `typst` syntax feature.
 - `official-language-lua` is opt-in through `official-language-lua`. It adds
-  Lua Tree-sitter highlighting for `.lua`; the `lua-language-server` profile is
-  already built into `anvil-lsp-client`.
+  Lua Tree-sitter highlighting for `.lua`; `lua-language-server` is
+  explicit-only through `[lsp.profiles]` or `anvil setup --profile lua`.
 - `official-language-web` is opt-in through `official-language-web`. It adds
   Tree-sitter highlighting for TypeScript, TSX, JavaScript/JSX, and CSS,
   including Markdown fenced-code blocks. It does not add a language server.
@@ -354,9 +354,11 @@ the control socket, so they can run alongside a normal interactive instance.
 `scripts/ctl-smoke.sh` drives a real TUI through this CLI and asserts files,
 buffer state, undo, Git index state, and session output.
 
-`scripts/lsp-real-smoke.sh` switches a real TUI across C, Java, Rust, and Go
-and asserts one active language server. It exits 0 with `SKIP` when `clangd`,
-`jdtls`, `rust-analyzer`, or `gopls` is absent; CI does not require them.
+`scripts/lsp-real-smoke.sh` switches a real TUI across C, an explicit Java
+profile, Rust, and Go and asserts one active language server. The script writes
+a temporary `[lsp.profiles.java]` because Java is explicit-only. It exits 0
+with `SKIP` when `clangd`, `jdtls`, `rust-analyzer`, or `gopls` is absent; CI
+does not require them.
 
 `anvil-mcp` is a thin stdio MCP adapter over `anvil-control`. It serves MCP
 `2026-07-28` through `server/discover` and per-request `_meta`, and legacy

@@ -441,15 +441,23 @@ fn collect(root: &Path, service: Option<&dyn LanguageToolingService>) -> Vec<Lan
                         spec: anvil_module::tool::lsp_tool_for_extension(extension),
                     }
                 }
-                None => LanguageStatus {
-                    name,
-                    tool: None,
-                    label: None,
-                    path: None,
-                    provider: None,
-                    source: None,
-                    spec: anvil_module::tool::lsp_tool_for_extension(extension),
-                },
+                None => {
+                    let spec = anvil_module::tool::lsp_tool_for_extension(extension);
+                    let tool = spec.map(|spec| spec.tool.to_owned());
+                    let label = spec.map(|spec| spec.name.to_owned());
+                    let provider = tool
+                        .as_deref()
+                        .map(|tool| provider_for(tool, label.as_deref().unwrap_or(name)));
+                    LanguageStatus {
+                        name,
+                        path: tool.as_deref().and_then(resolve_existing),
+                        tool,
+                        label,
+                        provider,
+                        source: None,
+                        spec,
+                    }
+                }
             }
         })
         .collect()
@@ -599,6 +607,7 @@ fn tools_json(statuses: &[LanguageStatus]) -> Vec<serde_json::Value> {
             json!({
                 "id": status.name.to_ascii_lowercase(),
                 "tool_id": spec.map(|spec| spec.id),
+                "default_builtin": spec.map(anvil_module::tool::is_default_builtin),
                 "kind": spec.map(|spec| spec.kind.as_str()).unwrap_or("lsp"),
                 "language": status.name,
                 "status": status.state(),
@@ -777,6 +786,37 @@ mod tests {
     }
 
     #[test]
+    fn moved_profiles_are_setup_candidates() {
+        let statuses = collect(Path::new("/"), None);
+        let lua = statuses
+            .iter()
+            .find(|status| status.name == "Lua")
+            .expect("lua status");
+        let lua_tool = lua.tool.as_deref().expect("lua tool");
+        assert_eq!(
+            Path::new(lua_tool)
+                .file_name()
+                .and_then(|name| name.to_str()),
+            Some("lua-language-server")
+        );
+        assert!(lua.provider.is_some());
+        assert!(lua.matches_profile("lua"));
+        assert!(
+            lua.spec
+                .is_some_and(|spec| !anvil_module::tool::is_default_builtin(spec))
+        );
+
+        let rust = statuses
+            .iter()
+            .find(|status| status.name == "Rust")
+            .expect("rust status");
+        assert!(
+            rust.spec
+                .is_some_and(anvil_module::tool::is_default_builtin)
+        );
+    }
+
+    #[test]
     fn status_matching_accepts_language_and_tool_names() {
         let status = LanguageStatus {
             name: "Rust",
@@ -796,6 +836,7 @@ mod tests {
 
         let tools = tools_json(std::slice::from_ref(&status));
         assert_eq!(tools[0]["kind"], "lsp");
+        assert_eq!(tools[0]["default_builtin"], true);
         assert_eq!(tools[0]["execution"], "search-path");
         assert_eq!(tools[0]["trigger"], "startup");
         assert!(

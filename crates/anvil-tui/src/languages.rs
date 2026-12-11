@@ -68,7 +68,10 @@ impl Model {
                     settings.label, settings.tool, settings.language_id, roots
                 ));
             } else {
-                lines.push("  lsp: no built-in profile".to_owned());
+                lines.push(
+                    "  lsp: not configured (use [lsp.profiles] or anvil setup --profile)"
+                        .to_owned(),
+                );
             }
             let formatter = extensions
                 .iter()
@@ -158,7 +161,7 @@ mod tests {
         assert!(haskell.contains("syntax: yes"), "{text}");
         #[cfg(not(feature = "official-language-haskell"))]
         assert!(haskell.contains("syntax: missing"), "{text}");
-        assert!(haskell.contains("lsp: haskell language server"), "{text}");
+        assert!(haskell.contains("lsp: not configured"), "{text}");
         let typescript = text
             .split("\nTypeScript\n")
             .nth(1)

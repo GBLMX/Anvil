@@ -24,6 +24,10 @@ post-`0.5.0` feature line.
 - `anvil-gateway` accepts `-lsp-control-token-sha256` or
   `ANVIL_LSP_CONTROL_TOKEN_SHA256`; the legacy `-lsp-token-sha256` flag now
   carries the file-worker token.
+- The built-in LSP catalog now keeps only Rust, Go, Python,
+  TypeScript/JavaScript, and C/C++. Java, Lua, JSON, YAML, Shell, Markdown,
+  TOML, HTML, CSS, Zig, and Haskell require `[lsp.profiles]` or
+  `anvil setup --profile`; unconfigured files report "not configured".
 - Removed per-setting `ANVIL_EDITOR_*`, `ANVIL_SEARCH_*`,
   `ANVIL_COMPLETION_*`, language-server `ANVIL_LSP` / `ANVIL_LSP_<LANG>`, and
   `ANVIL_KEYMAP_PRESET` overrides. Editor and language behavior now comes from

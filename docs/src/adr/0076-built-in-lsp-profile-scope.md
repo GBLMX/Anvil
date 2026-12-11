@@ -1,9 +1,8 @@
 # ADR-0076: Built-in LSP Profile Scope
 
-- Status: Accepted; partially implemented: explicit and setup profiles landed
-  2026-11-29; doctor catalog diff landed 2026-12-02; catalog reduction
-  pending.
-- Version: 1.1.0
+- Status: Accepted; implemented 2026-12-11: explicit/setup profiles, catalog
+  reduction, and core-only built-in resolution landed.
+- Version: 1.2.0
 - Date: 2026-11-24
 - Related: [ADR-0025](0025-lsp-and-language-breadth.md),
   [ADR-0032](0032-language-tooling-service.md),
@@ -26,10 +25,10 @@ external trusted tools under ADR-0025, not plugins in the sandbox. Reducing the
 catalog therefore reduces the built-in discovery/doctor/documentation surface,
 not a set of always-running processes.
 
-The current setup path limits how aggressively profiles can be removed.
-`anvil setup --profile` is documented in ADR-0052 but remains a deferred flag.
-Removing a built-in profile without a first-class explicit configuration path
-would turn a supported language into an undocumented manual setup problem.
+At decision time, `anvil setup --profile` was deferred. It is now implemented
+and tested as the first-class explicit configuration path. Removing a built-in
+profile without that path would turn a supported language into an undocumented
+manual setup problem.
 
 ## Decision
 
@@ -47,15 +46,14 @@ These five are the curated default surface.
 
 ### 2. Move other profiles behind explicit configuration
 
-The other ten profiles -- Java, Lua, JSON, YAML, Shell, Markdown, TOML,
-HTML, CSS, and Zig -- become explicit user configuration through
-`[lsp.profiles]` in `settings.toml`, or through an explicit setup profile.
-They remain supported capabilities; they are no longer auto-discovered as
-part of the default catalog.
+The other profiles -- Java, Lua, JSON, YAML, Shell, Markdown, TOML, HTML,
+CSS, and Zig -- plus Haskell, added after the original ADR snapshot, become
+explicit user configuration through `[lsp.profiles]` in `settings.toml`, or
+through an explicit setup profile. They remain supported capabilities; they
+are no longer auto-discovered as part of the default catalog.
 
-`anvil setup --profile` (or an equivalent first-class explicit setup path)
-must be implemented and tested before a built-in profile is removed. Removal
-without that path is not accepted by this ADR.
+`anvil setup --profile` is the explicit setup path. Removal without that path
+is not accepted by this ADR.
 
 ### 2.1 `settings.toml` owns executable profiles
 
@@ -126,8 +124,8 @@ Positive:
 
 Negative:
 
-- Opening a Java, Lua, JSON, YAML, Shell, Markdown, TOML, HTML/CSS, or Zig
-  file no longer finds a built-in profile by default.
+- Opening a Java, Lua, JSON, YAML, Shell, Markdown, TOML, HTML/CSS, Zig, or
+  Haskell file no longer finds a built-in profile by default.
 - Users must configure `[lsp.profiles]` in `settings.toml` or run an explicit
   setup profile.
 - The setup `--profile` flag and documentation become release prerequisites.
@@ -137,12 +135,12 @@ Negative:
 
 - Focused tests:
   - the default catalog contains exactly the five core profiles;
-  - a reverse assertion confirms the ten moved profiles are absent from the
-    default catalog;
+  - a reverse assertion confirms every moved profile, including Haskell, is
+    absent from the default catalog;
   - user `[lsp.profiles]`, `[lsp.roots]`, and `anvil setup --profile` can
     re-add or select a moved profile;
-  - `anvil setup --profile` (when implemented) resolves the same explicit
-    catalog;
+  - `anvil setup --profile` resolves moved profiles through the explicit
+    setup catalog;
   - no LSP process starts before a matching file or request.
 - Failure/cancellation tests:
   - a missing non-core server reports "not configured", not "core profile

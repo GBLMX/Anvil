@@ -103,20 +103,6 @@ where
             vec!["go.work", "go.mod"],
             "gopls",
         ),
-        "hs" | "lhs" => (
-            vec!["haskell-language-server-wrapper", "haskell-language-server"],
-            vec!["--lsp".to_owned()],
-            "haskell",
-            vec![
-                "hie.yaml",
-                "cabal.project",
-                "cabal.project.local",
-                "stack.yaml",
-                "package.yaml",
-                "flake.nix",
-            ],
-            "haskell language server",
-        ),
         "py" | "pyi" => (
             vec!["pyright-langserver", "basedpyright-langserver", "pylsp"],
             Vec::new(),
@@ -182,104 +168,6 @@ where
                 "Makefile",
             ],
             "clangd",
-        ),
-        "java" => (
-            vec!["jdtls"],
-            Vec::new(),
-            "java",
-            vec![
-                "pom.xml",
-                "build.gradle",
-                "build.gradle.kts",
-                "settings.gradle",
-                "settings.gradle.kts",
-                "gradlew",
-            ],
-            "jdtls",
-        ),
-        "lua" => (
-            vec!["lua-language-server"],
-            Vec::new(),
-            "lua",
-            vec![".luarc.json", ".luarc.jsonc", ".stylua.toml", "selene.toml"],
-            "lua-language-server",
-        ),
-        "json" => (
-            vec!["vscode-json-language-server", "json-languageserver"],
-            vec!["--stdio".to_owned()],
-            "json",
-            vec!["package.json", "tsconfig.json", "jsconfig.json"],
-            "json language server",
-        ),
-        "jsonc" => (
-            vec!["vscode-json-language-server", "json-languageserver"],
-            vec!["--stdio".to_owned()],
-            "jsonc",
-            vec!["package.json", "tsconfig.json", "jsconfig.json"],
-            "json language server",
-        ),
-        "yaml" | "yml" => (
-            vec!["yaml-language-server"],
-            vec!["--stdio".to_owned()],
-            "yaml",
-            vec![".yamllint", ".yamllint.yaml", ".yamllint.yml", "Chart.yaml"],
-            "yaml-language-server",
-        ),
-        "sh" | "bash" | "zsh" => (
-            vec!["bash-language-server"],
-            vec!["start".to_owned()],
-            "shellscript",
-            vec![".shellcheckrc", ".bashrc", ".zshrc"],
-            "bash-language-server",
-        ),
-        "md" | "markdown" => (
-            vec!["marksman"],
-            vec!["server".to_owned()],
-            "markdown",
-            vec![".marksman.toml", ".git"],
-            "marksman",
-        ),
-        "toml" => (
-            vec!["taplo"],
-            vec!["lsp".to_owned(), "stdio".to_owned()],
-            "toml",
-            vec!["taplo.toml", ".taplo.toml", "Cargo.toml"],
-            "taplo",
-        ),
-        "html" | "htm" => (
-            vec!["vscode-html-language-server"],
-            vec!["--stdio".to_owned()],
-            "html",
-            vec!["package.json", "index.html"],
-            "html language server",
-        ),
-        "css" => (
-            vec!["vscode-css-language-server"],
-            vec!["--stdio".to_owned()],
-            "css",
-            vec!["package.json"],
-            "css language server",
-        ),
-        "scss" => (
-            vec!["vscode-css-language-server"],
-            vec!["--stdio".to_owned()],
-            "scss",
-            vec!["package.json"],
-            "css language server",
-        ),
-        "less" => (
-            vec!["vscode-css-language-server"],
-            vec!["--stdio".to_owned()],
-            "less",
-            vec!["package.json"],
-            "css language server",
-        ),
-        "zig" => (
-            vec!["zls"],
-            Vec::new(),
-            "zig",
-            vec!["build.zig", "build.zig.zon"],
-            "zls",
         ),
         _ => return None,
     };
@@ -571,15 +459,15 @@ mod tests {
     }
 
     #[test]
-    fn user_command_wins_and_missing_explicit_command_does_not_fall_back() {
-        let java = lsp_settings_with_service(Path::new("Main.java"), None, |_, _| {
-            Some(("custom-jdtls".to_owned(), Vec::new()))
+    fn user_command_wins_for_a_core_builtin_profile() {
+        let rust = lsp_settings_with_service(Path::new("src/main.rs"), None, |_, _| {
+            Some(("custom-rust-analyzer".to_owned(), Vec::new()))
         })
         .expect("user command");
-        assert_eq!(java.tool, "custom-jdtls");
-        assert_eq!(java.source, ToolSource::UserCommands);
+        assert_eq!(rust.tool, "custom-rust-analyzer");
+        assert_eq!(rust.source, ToolSource::UserCommands);
 
-        let missing = lsp_settings_with_service(Path::new("Main.java"), None, |_, _| {
+        let missing = lsp_settings_with_service(Path::new("src/main.rs"), None, |_, _| {
             Some(("definitely-missing-lsp".to_owned(), Vec::new()))
         })
         .expect("explicit command remains selected");
@@ -595,33 +483,37 @@ mod tests {
         let cpp = lsp_settings(Path::new("main.cpp")).expect("clangd cpp");
         assert!(cpp.tool.ends_with("clangd"));
         assert_eq!(cpp.language_id, "cpp");
-        let java = lsp_settings(Path::new("Main.java")).expect("jdtls");
-        assert!(java.tool.ends_with("jdtls"));
-        assert_eq!(java.language_id, "java");
     }
 
     #[test]
-    fn haskell_files_use_the_hls_profile() {
-        let settings = lsp_settings_with_service(Path::new("Main.hs"), None, |language_id, _| {
-            (language_id == "haskell")
-                .then(|| ("haskell-language-server-wrapper".to_owned(), Vec::new()))
-        })
-        .expect("haskell settings");
-        assert_eq!(settings.tool, "haskell-language-server-wrapper");
-        assert_eq!(settings.language_id, "haskell");
-        assert!(settings.root_markers.contains(&"hie.yaml".to_owned()));
-        assert!(settings.root_markers.contains(&"stack.yaml".to_owned()));
+    fn moved_languages_require_explicit_profiles() {
+        for path in [
+            "Main.hs",
+            "Main.java",
+            "main.lua",
+            "main.json",
+            "main.jsonc",
+            "main.yaml",
+            "main.sh",
+            "README.md",
+            "Cargo.toml",
+            "index.html",
+            "style.css",
+            "main.zig",
+        ] {
+            assert!(lsp_settings(Path::new(path)).is_none(), "{path}");
+        }
         assert!(
-            lsp_settings_with_service(Path::new("Main.lhs"), None, |language_id, _| {
-                (language_id == "haskell")
-                    .then(|| ("haskell-language-server-wrapper".to_owned(), Vec::new()))
+            lsp_settings_with_service(Path::new("Main.java"), None, |_, _| {
+                Some(("custom-jdtls".to_owned(), Vec::new()))
             })
-            .is_some()
+            .is_none(),
+            "a command override must not recreate a removed builtin"
         );
     }
 
     #[test]
-    fn builtin_catalog_covers_supported_languages() {
+    fn builtin_catalog_covers_core_languages() {
         for (path, language) in [
             ("main.rs", "rust"),
             ("main.go", "go"),
@@ -633,19 +525,6 @@ mod tests {
             ("main.c", "c"),
             ("main.cpp", "cpp"),
             ("main.h", "c"),
-            ("main.java", "java"),
-            ("main.lua", "lua"),
-            ("main.json", "json"),
-            ("main.jsonc", "jsonc"),
-            ("main.yaml", "yaml"),
-            ("main.yml", "yaml"),
-            ("main.sh", "shellscript"),
-            ("README.md", "markdown"),
-            ("Cargo.toml", "toml"),
-            ("index.html", "html"),
-            ("style.css", "css"),
-            ("style.scss", "scss"),
-            ("main.zig", "zig"),
         ] {
             assert_eq!(
                 lsp_settings(Path::new(path))
@@ -658,18 +537,6 @@ mod tests {
         assert_eq!(
             lsp_settings(Path::new("main.ts")).expect("typescript").args,
             vec!["--stdio"]
-        );
-        assert_eq!(
-            lsp_settings(Path::new("main.sh")).expect("shell").args,
-            vec!["start"]
-        );
-        assert_eq!(
-            lsp_settings(Path::new("README.md")).expect("markdown").args,
-            vec!["server"]
-        );
-        assert_eq!(
-            lsp_settings(Path::new("Cargo.toml")).expect("toml").args,
-            vec!["lsp", "stdio"]
         );
         assert!(lsp_settings(Path::new("README.txt")).is_none());
     }
