@@ -18,7 +18,7 @@ Status: **`0.8.0` is the workspace release candidate; public tagging remains
 gated on production signing and provenance**. See the
 [release process](docs/src/RELEASE.md) and the
 [0.7.x module plan](docs/src/history/plans/0.7.x-plan.md).
-Development uses Rust from `rust-toolchain.toml` and Go **1.27.4 or newer**;
+Development uses Rust from `rust-toolchain.toml` and Go **1.27.5 or newer**;
 CI installs the exact Go version from the root `go.mod`. The ratatui editor now
 includes insert
 mode (`i`/`a`/`A`/`o`/`O`), multi-cursor selection (`s`/`S`/`C`/`Alt-C`),

@@ -23,7 +23,7 @@ Build-host ISA/glibc, user-vs-root, and cgroup findings are recorded in
 - Linux; Landlock requires Linux 5.13 or newer.
 - Rust 1.100 or newer (the repository pins the toolchain in
   `rust-toolchain.toml`).
-- Go 1.27.4 or newer (the repository pins the version in `go.mod`).
+- Go 1.27.5 or newer (the repository pins the version in `go.mod`).
 - A C/C++ compiler for the vendored Luau plugin host.
 - Node.js 26.13.1 and TypeScript 5.9.3 for generated-binding checks; neither is
   required to build or run Anvil.
@@ -43,8 +43,8 @@ From the repository root:
 
 ```bash
 cargo build --release -p anvil-distro-standard -p anvil-ctl -p anvil-mcp -p anvil-plugin-host
-GOTOOLCHAIN=go1.27.4 go build -o target/release/anvil-gateway ./go/cmd/anvil-gateway
-GOTOOLCHAIN=go1.27.4 go build -o target/release/anvil-exec-runner ./go/cmd/anvil-exec-runner
+GOTOOLCHAIN=go1.27.5 go build -o target/release/anvil-gateway ./go/cmd/anvil-gateway
+GOTOOLCHAIN=go1.27.5 go build -o target/release/anvil-exec-runner ./go/cmd/anvil-exec-runner
 ```
 
 The default `anvil` composition is standard/Git-only. For a local full build

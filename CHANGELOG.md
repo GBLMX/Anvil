@@ -28,6 +28,8 @@ post-`0.5.0` feature line.
   TypeScript/JavaScript, and C/C++. Java, Lua, JSON, YAML, Shell, Markdown,
   TOML, HTML, CSS, Zig, and Haskell require `[lsp.profiles]` or
   `anvil setup --profile`; unconfigured files report "not configured".
+- Updated the pinned Go toolchain to `1.27.5` for standard-library
+  vulnerability fixes.
 - Removed per-setting `ANVIL_EDITOR_*`, `ANVIL_SEARCH_*`,
   `ANVIL_COMPLETION_*`, language-server `ANVIL_LSP` / `ANVIL_LSP_<LANG>`, and
   `ANVIL_KEYMAP_PRESET` overrides. Editor and language behavior now comes from

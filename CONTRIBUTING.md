@@ -56,7 +56,7 @@ The pinned development toolchain is:
 
 - Rust **1.100.0** via `rust-toolchain.toml`; install the declared components
   (`rustfmt`, `clippy`, `rust-src`, `rust-analyzer`).
-- Go **1.27.4** via `go.mod` and `mise.toml`.
+- Go **1.27.5** via `go.mod` and `mise.toml`.
 - Node **26.13.1** and TypeScript **5.9.3** for generated API binding type-checks.
   Node is not a runtime dependency.
 - A C/C++ compiler for the vendored Luau plugin host.
