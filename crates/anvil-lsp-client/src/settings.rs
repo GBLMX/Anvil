@@ -675,6 +675,54 @@ mod tests {
     }
 
     #[test]
+    fn tool_catalog_parity_matches_builtin_lsp_metadata() {
+        for (extension, tool) in [
+            ("rs", "rust-analyzer"),
+            ("hs", "haskell-language-server-wrapper"),
+            ("go", "gopls"),
+            ("py", "pyright-langserver"),
+            ("ts", "typescript-language-server"),
+            ("tsx", "typescript-language-server"),
+            ("js", "typescript-language-server"),
+            ("jsx", "typescript-language-server"),
+            ("c", "clangd"),
+            ("cpp", "clangd"),
+            ("java", "jdtls"),
+            ("lua", "lua-language-server"),
+            ("json", "vscode-json-language-server"),
+            ("yaml", "yaml-language-server"),
+            ("sh", "bash-language-server"),
+            ("md", "marksman"),
+            ("toml", "taplo"),
+            ("html", "vscode-html-language-server"),
+            ("css", "vscode-css-language-server"),
+            ("scss", "vscode-css-language-server"),
+            ("less", "vscode-css-language-server"),
+            ("zig", "zls"),
+            ("tex", "texlab"),
+            ("typ", "tinymist"),
+        ] {
+            let spec = anvil_module::tool::lsp_tool_for_extension(extension)
+                .unwrap_or_else(|| panic!("missing catalog entry for .{extension}"));
+            assert_eq!(spec.tool, tool, "catalog tool for .{extension}");
+        }
+
+        for spec in anvil_module::tool::lsp_tools() {
+            let extension = spec.extensions.first().expect("extension");
+            let path = Path::new("probe").with_extension(extension);
+            let Some(settings) = builtin_lsp_settings(&path, &|_, args| {
+                Some(("test-tool".to_owned(), args.to_vec()))
+            }) else {
+                continue;
+            };
+            assert_eq!(
+                settings.language_id, spec.languages[0],
+                "language id for .{extension}"
+            );
+        }
+    }
+
+    #[test]
     fn typescript_uses_configured_tsserver() {
         let directory = std::env::temp_dir().join(format!("anvil-ts-{}", std::process::id()));
         std::fs::create_dir_all(&directory).expect("temp dir");

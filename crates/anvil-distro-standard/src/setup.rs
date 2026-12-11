@@ -111,6 +111,7 @@ struct LanguageStatus {
     path: Option<PathBuf>,
     provider: Option<Provider>,
     source: Option<&'static str>,
+    spec: Option<&'static anvil_module::tool::ToolSpec>,
 }
 
 impl LanguageStatus {
@@ -381,6 +382,7 @@ fn apply_setup(
             provider: provider.label(),
             command: provider.command(),
             path: status.tool.as_deref().and_then(resolve_existing),
+            version: None,
         });
     }
 
@@ -436,6 +438,7 @@ fn collect(root: &Path, service: Option<&dyn LanguageToolingService>) -> Vec<Lan
                         path,
                         provider: Some(provider),
                         source: Some(settings.source.as_str()),
+                        spec: anvil_module::tool::lsp_tool_for_extension(extension),
                     }
                 }
                 None => LanguageStatus {
@@ -445,6 +448,7 @@ fn collect(root: &Path, service: Option<&dyn LanguageToolingService>) -> Vec<Lan
                     path: None,
                     provider: None,
                     source: None,
+                    spec: anvil_module::tool::lsp_tool_for_extension(extension),
                 },
             }
         })
@@ -591,8 +595,11 @@ fn tools_json(statuses: &[LanguageStatus]) -> Vec<serde_json::Value> {
         .iter()
         .map(|status| {
             let provider = status.provider;
+            let spec = status.spec;
             json!({
                 "id": status.name.to_ascii_lowercase(),
+                "tool_id": spec.map(|spec| spec.id),
+                "kind": spec.map(|spec| spec.kind.as_str()).unwrap_or("lsp"),
                 "language": status.name,
                 "status": status.state(),
                 "action": status.action(),
@@ -600,6 +607,12 @@ fn tools_json(statuses: &[LanguageStatus]) -> Vec<serde_json::Value> {
                 "label": status.label,
                 "path": status.path.as_ref().map(|path| path.to_string_lossy().into_owned()),
                 "source": status.source,
+                "catalog_provider": spec.map(|spec| spec.provider),
+                "sources": spec.map(|spec| spec.sources),
+                "requirement": spec.map(|spec| spec.requirement.as_str()),
+                "execution": spec.map(|spec| spec.execution.as_str()),
+                "trigger": spec.map(|spec| spec.trigger.as_str()),
+                "remediation": spec.map(|spec| spec.remediation),
                 "provider": provider.map(|provider| provider.label()),
                 "command": provider.map(|provider| provider.command()),
                 "requires": provider.map(|provider| provider.requires()),
@@ -772,6 +785,7 @@ mod tests {
             path: None,
             provider: Some(Provider::Rustup(&["rust-analyzer", "rust-src"])),
             source: None,
+            spec: anvil_module::tool::lsp_tool_for_extension("rs"),
         };
         assert!(status.matches("Rust"));
         assert!(status.matches("rust-analyzer"));
@@ -779,5 +793,15 @@ mod tests {
         assert!(status.matches_profile("rust"));
         assert!(status.matches_profile("rs"));
         assert!(!status.matches_profile("ts"));
+
+        let tools = tools_json(std::slice::from_ref(&status));
+        assert_eq!(tools[0]["kind"], "lsp");
+        assert_eq!(tools[0]["execution"], "search-path");
+        assert_eq!(tools[0]["trigger"], "startup");
+        assert!(
+            tools[0]["sources"]
+                .as_array()
+                .is_some_and(|sources| !sources.is_empty())
+        );
     }
 }

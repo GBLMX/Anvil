@@ -18,6 +18,7 @@
 - [API Surface and Compatibility](api-surface.md)
 - [Modules, Compatibility, and Deprecation Policy](modules.md)
 - [Settings sources](settings-sources.md)
+- [Tool Catalog and Runtime Guarantees](tool-catalog.md)
 - [Anvil Performance Baseline and PGO/BOLT](performance.md)
 - [Known Issues and Resolved Bugs](known-issues.md)
 - [`anvil doctor`](doctor.md)

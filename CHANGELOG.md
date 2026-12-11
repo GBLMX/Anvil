@@ -14,6 +14,11 @@ post-`0.5.0` feature line.
 - Buffer-local LSP presentation toggles for inlay hints, semantic tokens,
   diagnostics display, and code lens; state is session-only and shared by split
   views.
+- Added a shared read-only `ToolSpec` catalog for LSP, formatter, DAP, and test
+  tools. `anvil setup`, `anvil doctor`, and `:languages` now report catalog
+  kind, execution class, trigger, sources, and remediation; doctor also reports
+  an `environment-matrix` row, and installed-tool state schema is now `2` with
+  an optional tool version.
 
 ### Changed
 - `anvil-gateway` accepts `-lsp-control-token-sha256` or

@@ -13,6 +13,7 @@ use anvil_session::command::{COMMANDS, CommandId, CommandSpec};
 pub mod desktop;
 pub mod git;
 pub mod language;
+pub mod tool;
 pub mod workspace_index;
 
 use desktop::DesktopService;

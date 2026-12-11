@@ -2,36 +2,11 @@
 
 use super::*;
 
-const LANGUAGES: &[(&str, &[&str])] = &[
-    ("Rust", &["rs"]),
-    ("Haskell", &["hs", "lhs"]),
-    ("Go", &["go"]),
-    ("Python", &["py", "pyi"]),
-    ("TypeScript", &["ts", "mts", "cts"]),
-    ("TSX", &["tsx"]),
-    ("JavaScript", &["js", "mjs", "cjs"]),
-    ("JSX", &["jsx"]),
-    ("C", &["c", "h"]),
-    ("C++", &["cc", "cpp", "cxx", "hpp", "hh", "hxx"]),
-    ("Java", &["java"]),
-    ("Lua", &["lua"]),
-    ("JSON", &["json", "jsonc"]),
-    ("YAML", &["yaml", "yml"]),
-    ("Shell", &["sh", "bash", "zsh"]),
-    ("Markdown", &["md", "markdown"]),
-    ("TOML", &["toml"]),
-    ("HTML", &["html", "htm"]),
-    ("CSS", &["css"]),
-    ("SCSS", &["scss"]),
-    ("LESS", &["less"]),
-    ("Zig", &["zig"]),
-    ("LaTeX", &["tex", "ltx", "sty", "cls"]),
-    ("Typst", &["typ"]),
-];
-
 /// Shared language probes used by readiness and setup surfaces.
-pub fn language_probes() -> &'static [(&'static str, &'static [&'static str])] {
-    LANGUAGES
+pub fn language_probes() -> Vec<(&'static str, &'static [&'static str])> {
+    anvil_module::tool::lsp_tools()
+        .map(|tool| (tool.name, tool.extensions))
+        .collect()
 }
 
 /// Resolves the active LSP profile with user and per-root settings applied.
@@ -64,8 +39,10 @@ impl Model {
             "uses language-pack-lua. Rebuild to change the included packs.".to_owned(),
             String::new(),
         ];
-        for (name, extensions) in LANGUAGES {
-            lines.push((*name).to_owned());
+        for tool in anvil_module::tool::lsp_tools() {
+            let name = tool.name;
+            let extensions = tool.extensions;
+            lines.push(name.to_owned());
             lines.push(format!("  extensions: {}", extensions.join(", ")));
             let syntax = extensions
                 .iter()
@@ -104,7 +81,24 @@ impl Model {
             };
             lines.push(format!("  formatter: {formatter}"));
             lines.push("  linter: not configured".to_owned());
-            lines.push("  tests/debug: not configured".to_owned());
+            let debugger = extensions
+                .iter()
+                .find_map(|extension| {
+                    anvil_module::tool::tools_for_extension(extension)
+                        .find(|tool| tool.kind == anvil_module::tool::ToolKind::Dap)
+                })
+                .map(|tool| format!("{} ({})", tool.name, tool.execution.as_str()))
+                .unwrap_or_else(|| "not configured".to_owned());
+            let tests = extensions
+                .iter()
+                .find_map(|extension| {
+                    anvil_module::tool::tools_for_extension(extension)
+                        .find(|tool| tool.kind == anvil_module::tool::ToolKind::Test)
+                })
+                .map(|tool| tool.name.to_owned())
+                .unwrap_or_else(|| "not configured".to_owned());
+            lines.push(format!("  debugger: {debugger}"));
+            lines.push(format!("  tests: {tests}"));
             lines.push(String::new());
         }
         lines.push("Nothing is installed or downloaded here; install servers manually.".to_owned());

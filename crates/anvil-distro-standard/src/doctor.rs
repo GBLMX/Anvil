@@ -173,8 +173,10 @@ fn doctor_checks(
         ),
         check_landlock(sandbox),
         check_sandbox(sandbox),
+        check_environment_matrix(sandbox),
         check_lsp(),
         check_lsp_catalog(),
+        check_tool_catalog(),
     ]
 }
 
@@ -193,6 +195,93 @@ fn check_sandbox(sandbox: &SandboxReport) -> DoctorCheck {
         sandbox.deployment
     );
     check("sandbox", DoctorLevel::Ok, message, "")
+}
+
+struct EnvironmentFacts<'a> {
+    term: &'a str,
+    colorterm: &'a str,
+    no_color: bool,
+    ssh: bool,
+    tmux: bool,
+    runtime_dir: bool,
+    landlock: bool,
+    seccomp: bool,
+}
+
+fn check_environment_matrix(sandbox: &SandboxReport) -> DoctorCheck {
+    let term = env::var("TERM").unwrap_or_default().to_ascii_lowercase();
+    let colorterm = env::var("COLORTERM")
+        .unwrap_or_default()
+        .to_ascii_lowercase();
+    let ssh = ["SSH_CONNECTION", "SSH_CLIENT", "SSH_TTY"]
+        .iter()
+        .any(|name| env::var_os(name).is_some());
+    environment_matrix(EnvironmentFacts {
+        term: &term,
+        colorterm: &colorterm,
+        no_color: env::var_os("NO_COLOR").is_some(),
+        ssh,
+        tmux: env::var_os("TMUX").is_some(),
+        runtime_dir: nonempty_env("XDG_RUNTIME_DIR").is_some(),
+        landlock: sandbox.landlock_present,
+        seccomp: sandbox.seccomp_available,
+    })
+}
+
+fn environment_matrix(facts: EnvironmentFacts<'_>) -> DoctorCheck {
+    let EnvironmentFacts {
+        term,
+        colorterm,
+        no_color,
+        ssh,
+        tmux,
+        runtime_dir,
+        landlock,
+        seccomp,
+    } = facts;
+    let color = if no_color {
+        "NO_COLOR"
+    } else if term == "dumb" {
+        "dumb"
+    } else if colorterm.contains("truecolor")
+        || colorterm.contains("24bit")
+        || term.contains("direct")
+        || term.contains("truecolor")
+    {
+        "truecolor"
+    } else {
+        "256-color"
+    };
+    let remote = if tmux {
+        "tmux"
+    } else if ssh {
+        "ssh"
+    } else {
+        "local"
+    };
+    let sandbox = match (landlock, seccomp) {
+        (true, true) => "landlock+seccomp",
+        (false, true) => "seccomp-fallback",
+        _ => "degraded",
+    };
+    let runtime = if runtime_dir { "set" } else { "fallback" };
+    let degraded = term == "dumb" || !landlock || !runtime_dir;
+    check(
+        "environment-matrix",
+        if degraded {
+            DoctorLevel::Warn
+        } else {
+            DoctorLevel::Ok
+        },
+        format!(
+            "term={term:?} color={color} remote={remote} sandbox={sandbox} runtime_dir={runtime}"
+        ),
+        if degraded {
+            "run in a supported terminal and provide XDG_RUNTIME_DIR/Landlock where available"
+        } else {
+            ""
+        },
+    )
 }
 
 fn check_workspace() -> DoctorCheck {
@@ -758,6 +847,28 @@ fn lsp_catalog_check(profiles: &[anvil_tui::ExplicitLspProfile]) -> DoctorCheck 
     )
 }
 
+fn check_tool_catalog() -> DoctorCheck {
+    let count = |kind: anvil_module::tool::ToolKind| {
+        anvil_module::tool::TOOL_CATALOG
+            .iter()
+            .filter(|tool| tool.kind == kind)
+            .count()
+    };
+    let total = anvil_module::tool::TOOL_CATALOG.len();
+    check(
+        "tool-catalog",
+        DoctorLevel::Ok,
+        format!(
+            "{total} declared tools: {} lsp, {} formatter, {} dap, {} test",
+            count(anvil_module::tool::ToolKind::Lsp),
+            count(anvil_module::tool::ToolKind::Formatter),
+            count(anvil_module::tool::ToolKind::Dap),
+            count(anvil_module::tool::ToolKind::Test),
+        ),
+        "",
+    )
+}
+
 fn lsp_executable_exists(command: &str) -> bool {
     let path = Path::new(command);
     if path.is_absolute() || path.components().count() > 1 {
@@ -847,6 +958,50 @@ mod tests {
         assert!(!removed_settings_env("ANVIL_HIGH_CONTRAST"));
         assert!(!removed_settings_env("ANVIL_LSP_CONTROL_TOKEN_SHA256"));
         assert!(!removed_settings_env("ANVIL_LSP_SMOKE_TIMEOUT"));
+    }
+
+    #[test]
+    fn tool_catalog_check_reports_declared_kinds() {
+        let report = check_tool_catalog();
+        assert_eq!(report.level, DoctorLevel::Ok);
+        assert!(report.message.contains("lsp"));
+        assert!(report.message.contains("formatter"));
+        assert!(report.message.contains("dap"));
+        assert!(report.message.contains("test"));
+    }
+
+    #[test]
+    fn environment_matrix_reports_supported_and_degraded_rows() {
+        let supported = environment_matrix(EnvironmentFacts {
+            term: "xterm-256color",
+            colorterm: "",
+            no_color: false,
+            ssh: false,
+            tmux: false,
+            runtime_dir: true,
+            landlock: true,
+            seccomp: true,
+        });
+        assert_eq!(supported.level, DoctorLevel::Ok);
+        assert!(supported.message.contains("color=256-color"));
+        assert!(supported.message.contains("remote=local"));
+        assert!(supported.message.contains("sandbox=landlock+seccomp"));
+
+        let degraded = environment_matrix(EnvironmentFacts {
+            term: "dumb",
+            colorterm: "",
+            no_color: false,
+            ssh: true,
+            tmux: true,
+            runtime_dir: false,
+            landlock: false,
+            seccomp: true,
+        });
+        assert_eq!(degraded.level, DoctorLevel::Warn);
+        assert!(degraded.message.contains("term=\"dumb\""));
+        assert!(degraded.message.contains("remote=tmux"));
+        assert!(degraded.message.contains("sandbox=seccomp-fallback"));
+        assert!(degraded.message.contains("runtime_dir=fallback"));
     }
 
     #[test]

@@ -1,7 +1,9 @@
 # ADR-0085: Declarative Tool Catalog and Runtime Guarantees
 
-- Status: Accepted; implementation pending
-- Version: 1.0.0
+- Status: Accepted; partially implemented 2026-12-11: read-only catalog,
+  setup/doctor/:languages reporting, doctor environment row, and state schema
+  `2` landed; 16-color/`NO_COLOR` visual rows remain ADR-0084 work.
+- Version: 1.2.0
 - Date: 2026-12-08
 - Owner: @GBLMX
 - Review after: 2027-06-06
@@ -26,9 +28,9 @@ they are not expressed as one contract:
   existing provider model (Rustup, Go, npm, pip, system packages, manual
   instructions) and record installed tools in
   `$XDG_DATA_HOME/anvil/tools/state.json`.
-- `anvil-lsp-client` reports a `ToolSource` (`root-profile`, `environment`,
-  `user-commands`, `managed`, `search-path`, `module`) and resolves module
-  providers before explicit user profiles and the built-in catalog.
+- `anvil-lsp-client` reports a `ToolSource` (`root-profile`, `user-commands`,
+  `managed`, `search-path`, `module`) and resolves module providers before
+  explicit user profiles and the built-in catalog.
 - Debug-adapter providers already reject PATH-dependent programs: a
   `DapAdapterSpec` carries an absolute executable, and runtime plugins cannot
   register adapters. Execution providers are different from LSP discovery by
@@ -93,9 +95,9 @@ provider model; do not add a second manifest or a second source of truth.
 
 - LSP servers remain trusted external tools. Resolution keeps the ADR-0076
   order: module provider, explicit user profile, then the built-in catalog;
-  the built-in catalog may use environment, user-command, managed, and
-  search-path sources. `setup` and `doctor` report the chosen source and
-  absolute path.
+  the built-in catalog may use user-command, managed, and search-path sources.
+  ADR-0075 removed language-server environment overrides. `setup` and `doctor`
+  report the chosen source and absolute path.
 - Formatters, DAP adapters, and test tools use the same catalog for discovery
   and missing-tool reporting, but their execution providers keep the existing
   trust rules: an absolute validated executable, per-root grant where

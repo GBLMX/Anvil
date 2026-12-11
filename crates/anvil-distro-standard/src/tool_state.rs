@@ -19,6 +19,7 @@ pub(super) struct InstalledTool {
     pub(super) provider: &'static str,
     pub(super) command: String,
     pub(super) path: Option<PathBuf>,
+    pub(super) version: Option<String>,
 }
 
 pub(super) fn record_installed(tools: &[InstalledTool]) -> Result<(), RunError> {
@@ -70,7 +71,7 @@ fn record_installed_at(directory: &Path, tools: &[InstalledTool]) -> Result<(), 
             ))
         })?,
         Err(error) if error.kind() == ErrorKind::NotFound => {
-            json!({"schema_version": 1, "tools": {}})
+            json!({"schema_version": 2, "tools": {}})
         }
         Err(error) => return Err(error.into()),
     };
@@ -80,7 +81,7 @@ fn record_installed_at(directory: &Path, tools: &[InstalledTool]) -> Result<(), 
             format!("{} is not a JSON object", state_path.display()),
         ))
     })?;
-    root.entry("schema_version").or_insert(json!(1));
+    root.insert("schema_version".to_owned(), json!(2));
     let entries = root
         .entry("tools")
         .or_insert_with(|| json!({}))
@@ -103,6 +104,7 @@ fn record_installed_at(directory: &Path, tools: &[InstalledTool]) -> Result<(), 
                 "tool": tool.tool,
                 "provider": tool.provider,
                 "command": tool.command,
+                "version": tool.version,
                 "path": tool.path.as_ref().map(|path| path.to_string_lossy().into_owned()),
                 "installed_at": installed_at,
             }),
@@ -137,6 +139,7 @@ mod tests {
             provider: "npm",
             command: format!("npm install -g {tool}"),
             path: None,
+            version: None,
         }
     }
 
@@ -153,7 +156,8 @@ mod tests {
 
         let text = fs::read_to_string(directory.path().join("state.json")).expect("state");
         let state: Value = serde_json::from_str(&text).expect("json");
-        assert_eq!(state["schema_version"], 1);
+        assert_eq!(state["schema_version"], 2);
+        assert!(state["tools"]["rust"]["version"].is_null());
         assert_eq!(state["tools"]["rust"]["tool"], "rust-analyzer");
         assert_eq!(
             state["tools"]["typescript"]["tool"],
