@@ -5,6 +5,10 @@ use anvil_tui_kit::{TerminalOptions, TerminalSession};
 use std::io::{IsTerminal, Read};
 use std::sync::Arc;
 
+fn motion_enabled(synchronized: bool, term: &str) -> bool {
+    synchronized && !term.eq_ignore_ascii_case("dumb")
+}
+
 enum RunOutcome {
     Quit(i32),
     Switch { workspace: PathBuf, read_only: bool },
@@ -404,9 +408,8 @@ pub fn run_with_all_services(
         keyboard_enhancement: !crate::terminal_background::terminal_queries_disabled(),
         ..Default::default()
     })?;
-    let motion_enabled = terminal.profile().synchronized_output
-        && std::env::var_os("NO_COLOR").is_none()
-        && std::env::var("TERM").map_or(true, |term| !term.eq_ignore_ascii_case("dumb"));
+    let term = std::env::var("TERM").unwrap_or_default();
+    let motion_enabled = motion_enabled(terminal.profile().synchronized_output, &term);
     model.set_motion_enabled(motion_enabled);
     let terminal_ready = start.elapsed();
     let mut last_title_path: Option<PathBuf> = None;
@@ -667,7 +670,7 @@ fn control_enabled(editor_mode: bool, stdin: bool) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{Path, control_enabled, window_title_for};
+    use super::{Path, control_enabled, motion_enabled, window_title_for};
 
     #[test]
     fn window_title_uses_active_file_then_workspace() {
@@ -682,6 +685,13 @@ mod tests {
             window_title_for(None, Path::new("/tmp/project")),
             "project — anvil"
         );
+    }
+
+    #[test]
+    fn motion_follows_sync_and_dumb_terminal_only() {
+        assert!(motion_enabled(true, "xterm-256color"));
+        assert!(!motion_enabled(true, "dumb"));
+        assert!(!motion_enabled(false, "xterm-256color"));
     }
 
     #[test]

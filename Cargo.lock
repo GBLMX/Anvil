@@ -108,6 +108,7 @@ dependencies = [
  "anvil-process",
  "anvil-tui",
  "anvil-tui-kit",
+ "anvil-tui-theme",
  "libc",
  "serde_json",
  "tempfile",

@@ -11,6 +11,8 @@ use std::os::unix::fs::PermissionsExt;
 use crate::sandbox::{self, SandboxProfile, SandboxReport};
 use crate::{Distribution, RunError};
 
+use anvil_tui_theme::theme::ColorProfile;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum DoctorProfileChoice {
     Auto,
@@ -199,8 +201,7 @@ fn check_sandbox(sandbox: &SandboxReport) -> DoctorCheck {
 
 struct EnvironmentFacts<'a> {
     term: &'a str,
-    colorterm: &'a str,
-    no_color: bool,
+    profile: ColorProfile,
     ssh: bool,
     tmux: bool,
     runtime_dir: bool,
@@ -210,16 +211,12 @@ struct EnvironmentFacts<'a> {
 
 fn check_environment_matrix(sandbox: &SandboxReport) -> DoctorCheck {
     let term = env::var("TERM").unwrap_or_default().to_ascii_lowercase();
-    let colorterm = env::var("COLORTERM")
-        .unwrap_or_default()
-        .to_ascii_lowercase();
     let ssh = ["SSH_CONNECTION", "SSH_CLIENT", "SSH_TTY"]
         .iter()
         .any(|name| env::var_os(name).is_some());
     environment_matrix(EnvironmentFacts {
         term: &term,
-        colorterm: &colorterm,
-        no_color: env::var_os("NO_COLOR").is_some(),
+        profile: anvil_tui_theme::theme::profile(),
         ssh,
         tmux: env::var_os("TMUX").is_some(),
         runtime_dir: nonempty_env("XDG_RUNTIME_DIR").is_some(),
@@ -231,27 +228,15 @@ fn check_environment_matrix(sandbox: &SandboxReport) -> DoctorCheck {
 fn environment_matrix(facts: EnvironmentFacts<'_>) -> DoctorCheck {
     let EnvironmentFacts {
         term,
-        colorterm,
-        no_color,
+        profile,
         ssh,
         tmux,
         runtime_dir,
         landlock,
         seccomp,
     } = facts;
-    let color = if no_color {
-        "NO_COLOR"
-    } else if term == "dumb" {
-        "dumb"
-    } else if colorterm.contains("truecolor")
-        || colorterm.contains("24bit")
-        || term.contains("direct")
-        || term.contains("truecolor")
-    {
-        "truecolor"
-    } else {
-        "256-color"
-    };
+    let color = profile.as_str();
+    let degraded = profile == ColorProfile::Dumb || !landlock || !runtime_dir;
     let remote = if tmux {
         "tmux"
     } else if ssh {
@@ -265,7 +250,6 @@ fn environment_matrix(facts: EnvironmentFacts<'_>) -> DoctorCheck {
         _ => "degraded",
     };
     let runtime = if runtime_dir { "set" } else { "fallback" };
-    let degraded = term == "dumb" || !landlock || !runtime_dir;
     check(
         "environment-matrix",
         if degraded {
@@ -423,42 +407,26 @@ fn check_locale() -> DoctorCheck {
 }
 
 fn check_colors() -> DoctorCheck {
+    let profile = anvil_tui_theme::theme::profile();
     let term = env::var("TERM").unwrap_or_default().to_ascii_lowercase();
-    if term == "dumb" {
-        return check(
-            "truecolor",
-            DoctorLevel::Warn,
-            "TERM=dumb",
-            "run in a real terminal; a full-screen TUI needs cursor control",
-        );
-    }
-    let forced = env::var("ANVIL_TRUECOLOR").ok();
-    match forced.as_deref() {
-        Some("0") => return check("truecolor", DoctorLevel::Ok, "forced 256-color", ""),
-        Some("1") => return check("truecolor", DoctorLevel::Ok, "forced 24-bit", ""),
-        _ => {}
-    }
     let colorterm = env::var("COLORTERM")
         .unwrap_or_default()
         .to_ascii_lowercase();
-    if colorterm.contains("truecolor")
-        || colorterm.contains("24bit")
-        || term.contains("direct")
-        || term.contains("truecolor")
-    {
-        check(
-            "truecolor",
-            DoctorLevel::Ok,
-            format!("detected; COLORTERM={colorterm:?} TERM={term:?}"),
-            "",
-        )
-    } else {
-        check(
+    let message = format!(
+        "color profile: {}; TERM={term:?} COLORTERM={colorterm:?}",
+        profile.as_str()
+    );
+    match profile {
+        ColorProfile::Dumb => check(
             "truecolor",
             DoctorLevel::Warn,
-            "not detected; using 256 colors",
-            "set ANVIL_TRUECOLOR=1 or --truecolor=always if the terminal supports 24-bit color",
-        )
+            message,
+            "run in a real terminal; a full-screen TUI needs cursor control",
+        ),
+        ColorProfile::NoColor
+        | ColorProfile::Ansi16
+        | ColorProfile::Ansi256
+        | ColorProfile::TrueColor => check("truecolor", DoctorLevel::Ok, message, ""),
     }
 }
 
@@ -906,8 +874,7 @@ mod tests {
     fn environment_matrix_reports_supported_and_degraded_rows() {
         let supported = environment_matrix(EnvironmentFacts {
             term: "xterm-256color",
-            colorterm: "",
-            no_color: false,
+            profile: ColorProfile::Ansi256,
             ssh: false,
             tmux: false,
             runtime_dir: true,
@@ -919,10 +886,21 @@ mod tests {
         assert!(supported.message.contains("remote=local"));
         assert!(supported.message.contains("sandbox=landlock+seccomp"));
 
+        let sixteen = environment_matrix(EnvironmentFacts {
+            term: "xterm",
+            profile: ColorProfile::Ansi16,
+            ssh: false,
+            tmux: false,
+            runtime_dir: true,
+            landlock: true,
+            seccomp: true,
+        });
+        assert_eq!(sixteen.level, DoctorLevel::Ok);
+        assert!(sixteen.message.contains("color=16-color"));
+
         let degraded = environment_matrix(EnvironmentFacts {
             term: "dumb",
-            colorterm: "",
-            no_color: false,
+            profile: ColorProfile::Dumb,
             ssh: true,
             tmux: true,
             runtime_dir: false,
@@ -931,6 +909,7 @@ mod tests {
         });
         assert_eq!(degraded.level, DoctorLevel::Warn);
         assert!(degraded.message.contains("term=\"dumb\""));
+        assert!(degraded.message.contains("color=dumb"));
         assert!(degraded.message.contains("remote=tmux"));
         assert!(degraded.message.contains("sandbox=seccomp-fallback"));
         assert!(degraded.message.contains("runtime_dir=fallback"));

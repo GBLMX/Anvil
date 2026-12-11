@@ -1,7 +1,9 @@
 # ADR-0084: Palette-First Visual Surface and UI Polish Discipline
 
-- Status: Accepted; implementation pending
-- Version: 1.0.0
+- Status: Accepted; partially implemented 2026-12-11: visual profiles, 16-color
+  quantization, NO_COLOR/Dumb surfaces, and the palette gate landed; polish
+  batches remain.
+- Version: 1.1.0
 - Date: 2026-12-08
 - Owner: @GBLMX
 - Review after: 2027-06-06

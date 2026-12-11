@@ -36,7 +36,7 @@ The selected profile and capability details are included in
 | `anvil-ctl` | no | warn |
 | `anvil-mcp` | no | warn |
 | `locale` | yes, UTF-8 | error |
-| `truecolor` | no | warn |
+| `truecolor` | no | reports the resolved color profile; warns for `TERM=dumb` |
 | `remote` | no | warn for SSH/tmux color-forwarding gaps; ok for local sessions |
 | `runtime-dir` | no, HOME fallback exists | warn on fallback; error if the path is not a directory or no HOME |
 | `config` | no | warn when defaults are used; error if an explicit path is missing or no config root resolves |

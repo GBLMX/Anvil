@@ -19,6 +19,9 @@ post-`0.5.0` feature line.
   kind, execution class, trigger, sources, and remediation; doctor also reports
   an `environment-matrix` row, and installed-tool state schema is now `2` with
   an optional tool version.
+- Added startup visual color profiles (truecolor, 256-color, 16-color,
+  `NO_COLOR`, and `TERM=dumb`), 16-color quantization, and a palette-only
+  source gate. `NO_COLOR` no longer disables motion.
 
 ### Changed
 - `anvil-gateway` accepts `-lsp-control-token-sha256` or

@@ -41,6 +41,7 @@
 # Active plans
 
 - [0.9.x Editor and Tooling Plan](plans/active/0.9.x-plan.md)
+- [UI Polish Risk-Batched Plan](plans/active/ui-polish-plan.md)
 - [Architecture Modernization Plan](plans/active/architecture-modernization-plan.md)
 - [High-Frequency Command Architecture Plan](plans/active/command-architecture-plan.md)
 - [IDE Platform Plan](plans/active/ide-platform-plan.md)

@@ -72,6 +72,27 @@ pub enum Choice {
     },
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ColorProfile {
+    TrueColor,
+    Ansi256,
+    Ansi16,
+    NoColor,
+    Dumb,
+}
+
+impl ColorProfile {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::TrueColor => "truecolor",
+            Self::Ansi256 => "256-color",
+            Self::Ansi16 => "16-color",
+            Self::NoColor => "no-color",
+            Self::Dumb => "dumb",
+        }
+    }
+}
+
 thread_local! {
     static ACTIVE: Cell<&'static Theme> = const { Cell::new(&Theme::ANVIL_DARK) };
     static BASE_ACTIVE: Cell<&'static Theme> = const { Cell::new(&Theme::ANVIL_DARK) };
@@ -85,6 +106,57 @@ thread_local! {
     static THEME_DIR_MTIME: Cell<Option<SystemTime>> = const { Cell::new(None) };
     static LAST_RELOAD_CHECK: Cell<Option<Instant>> = const { Cell::new(None) };
     static WARNINGS: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
+    static COLOR_PROFILE: Cell<Option<ColorProfile>> = const { Cell::new(None) };
+}
+
+fn detect_color_profile() -> ColorProfile {
+    let term = std::env::var("TERM")
+        .unwrap_or_default()
+        .to_ascii_lowercase();
+    if term == "dumb" {
+        return ColorProfile::Dumb;
+    }
+    if std::env::var_os("NO_COLOR").is_some() {
+        return ColorProfile::NoColor;
+    }
+    if supports_truecolor() {
+        return ColorProfile::TrueColor;
+    }
+    if term.contains("256color") {
+        ColorProfile::Ansi256
+    } else {
+        ColorProfile::Ansi16
+    }
+}
+
+pub fn profile() -> ColorProfile {
+    COLOR_PROFILE.with(|profile| profile.get().unwrap_or_else(detect_color_profile))
+}
+
+#[cfg(test)]
+fn set_color_profile_for_test(profile: ColorProfile) {
+    COLOR_PROFILE.with(|current| current.set(Some(profile)));
+    refresh_active();
+}
+
+pub fn init_color_support() {
+    let profile = detect_color_profile();
+    COLOR_PROFILE.with(|current| current.set(Some(profile)));
+    refresh_active();
+}
+
+fn refresh_active() {
+    let mut theme = BASE_ACTIVE.with(Cell::get);
+    if HIGH_CONTRAST.with(Cell::get) {
+        theme = Box::leak(Box::new(high_contrast_theme(theme)));
+    }
+    theme = Box::leak(Box::new(match profile() {
+        ColorProfile::TrueColor => *theme,
+        ColorProfile::Ansi256 => quantize_theme(theme),
+        ColorProfile::Ansi16 => quantize_theme_16(theme),
+        ColorProfile::NoColor | ColorProfile::Dumb => monochrome_theme(theme),
+    }));
+    ACTIVE.with(|active| active.set(theme));
 }
 
 fn theme_dir() -> Option<PathBuf> {
@@ -235,13 +307,12 @@ fn parse_color(value: &str) -> Result<Color, String> {
 }
 
 fn degrade_color(color: Color) -> Color {
-    if !supports_truecolor() {
-        return match color {
-            Color::Rgb(red, green, blue) => Color::Indexed(nearest_ansi_256(red, green, blue)),
-            other => other,
-        };
+    match profile() {
+        ColorProfile::TrueColor => color,
+        ColorProfile::Ansi256 => quantize_color(color),
+        ColorProfile::Ansi16 => quantize_color_16(color),
+        ColorProfile::NoColor | ColorProfile::Dumb => Color::Reset,
     }
-    color
 }
 
 fn nearest_ansi_256(red: u8, green: u8, blue: u8) -> u8 {
@@ -354,10 +425,6 @@ pub fn canonical(name: &str) -> Result<&'static str, String> {
     resolve(name).map(|theme| theme.name)
 }
 
-pub fn init_color_support() {
-    refresh_active();
-}
-
 pub fn set_high_contrast(enabled: bool) {
     HIGH_CONTRAST.with(|value| value.set(enabled));
     refresh_active();
@@ -366,17 +433,6 @@ pub fn set_high_contrast(enabled: bool) {
 fn activate(theme: &'static Theme) {
     BASE_ACTIVE.with(|active| active.set(theme));
     refresh_active();
-}
-
-fn refresh_active() {
-    let mut theme = BASE_ACTIVE.with(Cell::get);
-    if HIGH_CONTRAST.with(Cell::get) {
-        theme = Box::leak(Box::new(high_contrast_theme(theme)));
-    }
-    if !supports_truecolor() {
-        theme = Box::leak(Box::new(quantize_theme(theme)));
-    }
-    ACTIVE.with(|active| active.set(theme));
 }
 
 fn high_contrast_theme(theme: &Theme) -> Theme {
@@ -576,6 +632,20 @@ mod tests {
     }
 
     #[test]
+    fn color_profiles_quantize_to_ansi_and_monochrome() {
+        let sixteen = quantize_theme_16(&Theme::ANVIL_DARK);
+        assert!(matches!(sixteen.bg, Color::Indexed(index) if index < 16));
+        assert!(matches!(sixteen.text, Color::Indexed(index) if index < 16));
+        assert_eq!(quantize_color_16(Color::Rgb(255, 0, 0)), Color::Indexed(9));
+        let monochrome = monochrome_theme(&Theme::ANVIL_DARK);
+        assert_eq!(monochrome.bg, Color::Reset);
+        assert_eq!(monochrome.text, Color::Reset);
+        assert_eq!(ColorProfile::TrueColor.as_str(), "truecolor");
+        assert_eq!(ColorProfile::NoColor.as_str(), "no-color");
+        assert_eq!(ColorProfile::Dumb.as_str(), "dumb");
+    }
+
+    #[test]
     fn high_contrast_uses_wcag_lightness() {
         for color in [
             Color::LightGreen,
@@ -645,6 +715,7 @@ mod tests {
 
     #[test]
     fn loads_custom_theme_and_switches_instantly() {
+        set_color_profile_for_test(ColorProfile::TrueColor);
         let directory = tempfile::tempdir().expect("tempdir");
         fs::write(
             directory.path().join("cyberpunk.toml"),

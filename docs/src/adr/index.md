@@ -89,8 +89,8 @@ their decision sections.
 | [0081](0081-stable-pr-benchmark-gate.md) | Stable PR text benchmark gate | Accepted; implemented 2026-11-27 |
 | [0082](0082-capability-gated-lsp-actions.md) | Capability-gated LSP actions and buffer-local presentation toggles | Accepted; implemented 2026-12-08 |
 | [0083](0083-settings-merge-and-local-layer.md) | Explicit settings merge and a user-local polish layer | Accepted; implemented 2026-12-11: local layer, provenance, and merge policy landed |
-| [0084](0084-palette-first-visual-surface.md) | Palette-first visual surface and UI polish discipline | Accepted; implementation pending |
-| [0085](0085-tool-catalog-and-runtime-guarantees.md) | Declarative tool catalog and runtime guarantees | Accepted; partially implemented 2026-12-11: catalog/reporting/environment row landed; 16-color/NO_COLOR visual rows pending ADR-0084 |
+| [0084](0084-palette-first-visual-surface.md) | Palette-first visual surface and UI polish discipline | Accepted; partially implemented 2026-12-11: profiles/16-color/NO_COLOR/palette gate landed; polish batches pending |
+| [0085](0085-tool-catalog-and-runtime-guarantees.md) | Declarative tool catalog and runtime guarantees | Accepted; partially implemented 2026-12-11: catalog/reporting/environment row landed; required-tool/version probes pending |
 | [0086](0086-adr-ownership-and-review.md) | ADR ownership and review-after metadata | Accepted; implemented 2026-12-08; legacy Owner/Review-after backfill continues opportunistically until 2027-01-31 |
 | [0087](0087-line-number-modes-and-document-scoped-folding.md) | Configurable line numbers and document-scoped folding | Proposed; not implemented |
 | [0088](0088-tui-render-pipeline-and-visual-capability-boundary.md) | TUI render pipeline and visual capability boundary | Proposed; not implemented |

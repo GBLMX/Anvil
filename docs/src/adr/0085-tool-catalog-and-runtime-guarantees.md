@@ -1,9 +1,9 @@
 # ADR-0085: Declarative Tool Catalog and Runtime Guarantees
 
 - Status: Accepted; partially implemented 2026-12-11: read-only catalog,
-  setup/doctor/:languages reporting, doctor environment row, and state schema
-  `2` landed; 16-color/`NO_COLOR` visual rows remain ADR-0084 work.
-- Version: 1.2.0
+  setup/doctor/:languages reporting, doctor environment row, visual profiles,
+  and state schema `2` landed; required-tool/version probes remain.
+- Version: 1.3.0
 - Date: 2026-12-08
 - Owner: @GBLMX
 - Review after: 2027-06-06

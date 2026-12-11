@@ -96,7 +96,7 @@ pub fn indexed_rgb(index: u8) -> (u8, u8, u8) {
     )
 }
 
-pub fn quantize_theme(theme: &Theme) -> Theme {
+fn map_theme_colors(theme: &Theme, map: impl Fn(Color) -> Color) -> Theme {
     let mut theme = *theme;
     for color in [
         &mut theme.bg,
@@ -130,17 +130,25 @@ pub fn quantize_theme(theme: &Theme) -> Theme {
         &mut theme.syntax_quote,
         &mut theme.syntax_table,
     ] {
-        *color = quantize_color(*color);
+        *color = map(*color);
     }
     for style in theme.status_modes.iter_mut().flatten() {
-        if let Some(color) = style.fg {
-            style.fg = Some(quantize_color(color));
-        }
-        if let Some(color) = style.bg {
-            style.bg = Some(quantize_color(color));
-        }
+        style.fg = style.fg.map(&map);
+        style.bg = style.bg.map(&map);
     }
     theme
+}
+
+pub fn quantize_theme(theme: &Theme) -> Theme {
+    map_theme_colors(theme, quantize_color)
+}
+
+pub fn quantize_theme_16(theme: &Theme) -> Theme {
+    map_theme_colors(theme, quantize_color_16)
+}
+
+pub fn monochrome_theme(theme: &Theme) -> Theme {
+    map_theme_colors(theme, |_| Color::Reset)
 }
 
 pub fn quantize_color(color: Color) -> Color {
@@ -148,4 +156,27 @@ pub fn quantize_color(color: Color) -> Color {
         Color::Rgb(red, green, blue) => Color::Indexed(nearest_ansi_256(red, green, blue)),
         other => other,
     }
+}
+
+pub fn quantize_color_16(color: Color) -> Color {
+    let Color::Rgb(red, green, blue) = color else {
+        return color;
+    };
+    let mut nearest = 0;
+    let mut distance = u32::MAX;
+    for index in 0..16 {
+        let (candidate_red, candidate_green, candidate_blue) = indexed_rgb(index);
+        let channel = |left: u8, right: u8| {
+            let delta = i32::from(left) - i32::from(right);
+            (delta * delta) as u32
+        };
+        let candidate = channel(red, candidate_red)
+            + channel(green, candidate_green)
+            + channel(blue, candidate_blue);
+        if candidate < distance {
+            distance = candidate;
+            nearest = index;
+        }
+    }
+    Color::Indexed(nearest)
 }

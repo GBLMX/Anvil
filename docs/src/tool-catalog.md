@@ -3,7 +3,8 @@
 Status: catalog and doctor environment row landed 2026-12-11. The read-only
 catalog is the shared source for setup, doctor, language readiness, and this
 page. Runtime execution still uses the existing provider/gateway trust classes.
-The 16-color and `NO_COLOR` visual rows remain ADR-0084 work.
+Visual profiles (truecolor, 256-color, 16-color, `NO_COLOR`, and `TERM=dumb`)
+landed 2026-12-11; `anvil doctor` reports the active profile.
 
 ## Contract
 
@@ -116,14 +117,14 @@ The supported/degraded rows are:
 | Linux without Landlock, seccomp fallback | degraded where required |
 | SSH/tmux, including missing `COLORTERM` | supported with warnings |
 | `TERM=dumb` | degraded terminal capabilities |
-| truecolor / 256-color / 16-color | ADR-0084 capability profile; 16-color remains pending |
-| `NO_COLOR` | pending ADR-0084 implementation |
+| truecolor / 256-color / 16-color | supported capability profiles |
+| `NO_COLOR` | supported monochrome profile; motion remains enabled |
 | `XDG_RUNTIME_DIR` unset | state-directory fallback |
 
 `anvil doctor` reports the active `environment-matrix` row with terminal,
 color, remote, sandbox, and runtime-dir facts, and warns when the row is
-degraded. The 16-color and `NO_COLOR` rows remain ADR-0084 work. A row not
-exercised by release or manual smoke is not claimed as supported.
+degraded. A row not exercised by release or manual smoke is not claimed as
+supported.
 
 ## Installed tool state
 
