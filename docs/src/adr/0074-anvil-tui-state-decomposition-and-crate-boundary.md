@@ -1,6 +1,6 @@
 # ADR-0074: Anvil-TUI State Decomposition and Crate Boundary
 
-- Status: Accepted; partially implemented: dependency-direction gate and command-palette page state landed; remaining page/domain extraction pending
+- Status: Accepted; partially implemented: dependency-direction gate, command-palette page state, and ThemePreviewGuard landed; remaining page/domain extraction pending
 - Date: 2026-11-24
 - Related: [ADR-0013](0013-kernel-distribution-boundary.md),
   [ADR-0024](0024-tui-state-and-domain-boundaries.md),
@@ -287,8 +287,14 @@ guard remain pending.
 
 The command-palette page state, item/mode types, selection, refresh, and
 recents ownership moved into `command_palette.rs` on 2026-12-11. `state.rs`
-keeps only a re-export for existing callers; `Model` retains the composition
-glue. Its state-only tests construct `CommandPaletteState` without `Model`.
+keeps only a private `CommandPaletteState` import for `OverlayState`; `Model`
+retains the composition glue. Its state-only tests construct
+`CommandPaletteState` without `Model`.
+
+`ThemePreviewGuard` now owns original/preview/cancel/commit for both the theme
+browser and the command-palette theme picker. Each surface still owns its list
+selection and rendering; the guard has independent instances, tested to avoid
+cross-cancellation.
 
 ## Supersession note
 

@@ -1,11 +1,12 @@
 //! Full theme browser with live preview and cancel ownership.
 
 use super::*;
-use crate::theme::{self, Choice};
+use crate::theme;
+use crate::theme_picker::ThemePreviewGuard;
 
 #[derive(Clone, Debug)]
 pub(crate) struct ThemeBrowser {
-    original: Choice,
+    guard: ThemePreviewGuard,
     pub(crate) selected: usize,
 }
 
@@ -17,7 +18,7 @@ impl ThemeBrowser {
             .position(|name| *name == theme::name())
             .unwrap_or(0);
         Self {
-            original: theme::choice(),
+            guard: ThemePreviewGuard::new(),
             selected,
         }
     }
@@ -38,8 +39,9 @@ impl ThemeBrowser {
         theme::names().get(self.selected).copied()
     }
 
-    pub(crate) fn original(&self) -> Choice {
-        self.original
+    #[cfg(test)]
+    pub(crate) fn original(&self) -> crate::theme::Choice {
+        self.guard.original()
     }
 }
 
@@ -48,12 +50,16 @@ pub(crate) enum ThemeBrowserEffect {
         browser: ThemeBrowser,
         warnings: Vec<String>,
     },
-    Preview(Option<&'static str>),
+    Preview {
+        guard: ThemePreviewGuard,
+        name: Option<&'static str>,
+    },
     Apply {
+        guard: ThemePreviewGuard,
         name: Option<&'static str>,
     },
     Cancel {
-        original: Choice,
+        guard: ThemePreviewGuard,
     },
 }
 
@@ -65,18 +71,24 @@ pub(crate) fn open() -> ThemeBrowserEffect {
 }
 
 pub(crate) fn move_selection(browser: &mut ThemeBrowser, delta: isize) -> ThemeBrowserEffect {
-    ThemeBrowserEffect::Preview(browser.move_selection(delta))
+    let name = browser.move_selection(delta);
+    ThemeBrowserEffect::Preview {
+        guard: browser.guard.clone(),
+        name,
+    }
 }
 
 pub(crate) fn apply(browser: ThemeBrowser) -> ThemeBrowserEffect {
+    let name = browser.selected_name();
     ThemeBrowserEffect::Apply {
-        name: browser.selected_name(),
+        guard: browser.guard,
+        name,
     }
 }
 
 pub(crate) fn cancel(browser: ThemeBrowser) -> ThemeBrowserEffect {
     ThemeBrowserEffect::Cancel {
-        original: browser.original(),
+        guard: browser.guard,
     }
 }
 
@@ -98,16 +110,17 @@ pub(crate) fn apply_effect(model: &mut Model, effect: ThemeBrowserEffect) {
                 )
             };
         }
-        ThemeBrowserEffect::Preview(Some(name)) => {
-            let _ = theme::apply_choice(Choice::Fixed(name), false);
+        ThemeBrowserEffect::Preview { guard, name } => {
+            if let Some(name) = name {
+                guard.preview(Some(name));
+            }
         }
-        ThemeBrowserEffect::Preview(None) => {}
-        ThemeBrowserEffect::Apply { name } => {
+        ThemeBrowserEffect::Apply { guard, name } => {
             model.close_overlay(OverlayKind::ThemeBrowser);
             let Some(name) = name else {
                 return;
             };
-            model.status.text = match theme::set_theme(name) {
+            model.status.text = match guard.commit(name) {
                 Ok(()) => {
                     let status = format!("theme: {}", theme::name());
                     model.persist_theme_status(status)
@@ -115,9 +128,9 @@ pub(crate) fn apply_effect(model: &mut Model, effect: ThemeBrowserEffect) {
                 Err(error) => format!("E: {error}"),
             };
         }
-        ThemeBrowserEffect::Cancel { original } => {
+        ThemeBrowserEffect::Cancel { guard } => {
             model.close_overlay(OverlayKind::ThemeBrowser);
-            let _ = theme::apply_choice(original, false);
+            guard.cancel();
             model.status.text = "theme preview cancelled".to_owned();
         }
     }
