@@ -31,6 +31,23 @@ Built-in semantic palettes:
 
 All built-ins pass the existing WCAG-AA contrast test.
 
+## Color profiles
+
+The terminal color profile is resolved once at startup and is read-only to
+renderers:
+
+| Profile | Rendering |
+|---|---|
+| truecolor | exact semantic palette values |
+| 256-color | nearest indexed 256-color value |
+| 16-color | nearest basic ANSI value |
+| `NO_COLOR` | monochrome; selection and cursor use reverse video |
+| `TERM=dumb` | static monochrome surface; motion disabled |
+
+`NO_COLOR` removes color only. Layout, markers, diagnostics, selection, focus,
+prompts, and confirmation behavior remain available. A profile is environment
+state, never a persisted setting.
+
 ## Tokens
 
 | Token | Contract |

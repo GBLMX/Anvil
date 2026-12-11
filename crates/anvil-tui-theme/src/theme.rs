@@ -133,6 +133,10 @@ pub fn profile() -> ColorProfile {
     COLOR_PROFILE.with(|profile| profile.get().unwrap_or_else(detect_color_profile))
 }
 
+pub fn initialized_profile() -> Option<ColorProfile> {
+    COLOR_PROFILE.with(Cell::get)
+}
+
 #[cfg(test)]
 fn set_color_profile_for_test(profile: ColorProfile) {
     COLOR_PROFILE.with(|current| current.set(Some(profile)));
@@ -606,6 +610,15 @@ mod tests {
                 assert!(
                     contrast(theme.bg, color) >= 4.5,
                     "{}: {color:?} badge",
+                    theme.name
+                );
+            }
+            for style in theme.status_modes.iter().flatten() {
+                let foreground = style.fg.unwrap_or(theme.text);
+                let background = style.bg.unwrap_or(theme.bg);
+                assert!(
+                    contrast(foreground, background) >= 4.5,
+                    "{}: status mode contrast",
                     theme.name
                 );
             }

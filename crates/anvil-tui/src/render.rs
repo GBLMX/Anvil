@@ -834,18 +834,42 @@ fn previous_char_boundary(text: &str, mut local: usize) -> usize {
     local
 }
 
+fn monochrome_surface() -> bool {
+    matches!(
+        theme::initialized_profile(),
+        Some(theme::ColorProfile::NoColor | theme::ColorProfile::Dumb)
+    )
+}
+
+fn selection_style(monochrome: bool) -> Style {
+    if monochrome {
+        Style::default().add_modifier(Modifier::REVERSED)
+    } else {
+        Style::default().bg(theme::selection())
+    }
+}
+
+fn cursor_style(monochrome: bool) -> Style {
+    if monochrome {
+        Style::default().add_modifier(Modifier::REVERSED | Modifier::BOLD)
+    } else {
+        Style::default().fg(theme::surface()).bg(theme::warning())
+    }
+}
+
 /// Applies selection backgrounds without replacing syntax foregrounds.
 pub(crate) fn apply_selection_highlights<'a>(
     spans: &mut Vec<Span<'a>>,
     line_start: usize,
     ranges: &[(usize, usize)],
 ) {
+    let monochrome = monochrome_surface();
     apply_overlay_ranges(
         spans,
         line_start,
         ranges,
         |range| range,
-        |_| Style::default().bg(theme::selection()),
+        |_| selection_style(monochrome),
     );
 }
 
@@ -855,12 +879,13 @@ pub(crate) fn apply_cursor_highlight<'a>(
     line_start: usize,
     range: (usize, usize),
 ) {
+    let monochrome = monochrome_surface();
     apply_overlay_ranges(
         spans,
         line_start,
         &[range],
         |range| range,
-        |_| Style::default().fg(theme::surface()).bg(theme::warning()),
+        |_| cursor_style(monochrome),
     );
 }
 /// Applies search backgrounds without replacing existing syntax foregrounds.
@@ -1218,7 +1243,10 @@ mod tests_truncate_width {
 
 #[cfg(test)]
 mod tests {
-    use super::{clip_path, clip_path_with_offset, clipped_match_ranges, fuzzy_match_ranges};
+    use super::{
+        clip_path, clip_path_with_offset, clipped_match_ranges, cursor_style, fuzzy_match_ranges,
+        selection_style,
+    };
 
     #[test]
     fn clips_paths_from_the_left() {
@@ -1239,5 +1267,18 @@ mod tests {
         let ranges = clipped_match_ranges(path, &clipped, offset, "main.rs$");
         assert!(!ranges.is_empty());
         assert!(ranges.iter().all(|(_start, end)| *end <= clipped.len()));
+    }
+
+    #[test]
+    fn monochrome_selection_and_cursor_use_reverse_video() {
+        use ratatui::style::Modifier;
+        let selection = selection_style(true);
+        assert!(selection.add_modifier.contains(Modifier::REVERSED));
+        assert!(selection.bg.is_none());
+        let cursor = cursor_style(true);
+        assert!(cursor.add_modifier.contains(Modifier::REVERSED));
+        assert!(cursor.add_modifier.contains(Modifier::BOLD));
+        assert!(cursor.bg.is_none());
+        assert_eq!(selection_style(false).bg, Some(crate::theme::selection()));
     }
 }
