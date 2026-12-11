@@ -287,6 +287,7 @@ pub fn run_with_all_services(
                 settings,
                 sources,
                 user,
+                local: _,
                 project,
                 inherited,
                 languages,

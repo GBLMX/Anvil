@@ -1,8 +1,8 @@
 # ADR-0083: Explicit Settings Merge and a User-Local Polish Layer
 
-- Status: Accepted; implementation pending; environment layer superseded by
-  ADR-0075
-- Version: 1.1.0
+- Status: Accepted; implemented 2026-12-11: user-local settings layer and
+  fixed merge policy landed.
+- Version: 1.2.0
 - Date: 2026-12-08
 - Owner: @GBLMX
 - Review after: 2027-06-06

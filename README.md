@@ -139,12 +139,21 @@ launch profile; `env` extends the server environment; `settings` becomes the
 value returned for `workspace/configuration` requests. Root profiles are read
 from user settings, not project settings.
 
+A user-local `settings.local.toml` (`ANVIL_SETTINGS_LOCAL`, or
+`$XDG_CONFIG_HOME/anvil/settings.local.toml`) is a patch after the user file
+and before trusted project settings. It must resolve outside the workspace and
+is never written by `:settings`.
+
+It may define user-level `[lsp.profiles]`, `[lsp.commands]`, and `[lsp.roots]`
+entries, with the same validation as the user file.
+
 A trusted workspace may add `.anvil.toml`. Its `theme`, `editor`, `search`,
 `ui`, and `lsp.inlay_hints` values merge over the user file for that
 workspace. Project settings are read-only and cannot set `[lsp.commands]`;
 that table is rejected because it would let a repository select an executable.
 `[lsp.roots]` is only honored from user settings. An explicit `ANVIL_SETTINGS`
-file remains a complete override and disables the project layer.
+file remains a complete override and disables the user, local, and project
+layers.
 
 Settings files are the only source for editor, search, LSP, completion, and
 watch behavior. Per-setting environment overrides were removed by

@@ -114,10 +114,11 @@ The existing precedence remains:
 ```text
 defaults
 < user settings.toml (or the complete ANVIL_SETTINGS override)
+< local settings.local.toml
 < trusted primary-root project .anvil.toml
 ```
 
-`ANVIL_SETTINGS` continues to replace both the user and project files, as
+`ANVIL_SETTINGS` continues to replace the user, local, and project files, as
 specified by ADR-0038.
 
 ### 2. Save only explicit user changes; reset removes overrides

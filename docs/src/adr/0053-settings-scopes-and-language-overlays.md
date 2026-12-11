@@ -101,6 +101,7 @@ For global values:
 
 defaults
   < user settings.toml
+  < local settings.local.toml
   < trusted primary-root .anvil.toml
 ```
 
@@ -117,9 +118,9 @@ do not contribute process settings or language overlays.
 
 `ANVIL_SETTINGS` keeps its existing complete-override behavior: when it is set,
 the `ANVIL_SETTINGS` file replaces every other file-backed layer. That includes
-the user and project `settings.toml` layers and the user and trusted-project
-`languages.toml` layers. No per-setting environment layer remains; ADR-0075
-removed it. No `ANVIL_LANGUAGES` override is added in this ADR.
+the user, local, and project `settings.toml` layers and the user and
+trusted-project `languages.toml` layers. No per-setting environment layer
+remains; ADR-0075 removed it. No `ANVIL_LANGUAGES` override is added in this ADR.
 
 ### 3. Put language overrides in a separate `languages.toml`
 

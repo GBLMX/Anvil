@@ -5,7 +5,18 @@ Anvil resolves typed settings from these sources, in order:
 1. built-in defaults;
 2. the user settings file (`ANVIL_SETTINGS`, or
    `$XDG_CONFIG_HOME/anvil/settings.toml` / `$HOME/.config/anvil/settings.toml`);
-3. a trusted workspace `.anvil.toml`.
+3. the user-local patch (`ANVIL_SETTINGS_LOCAL`, or
+   `$XDG_CONFIG_HOME/anvil/settings.local.toml` /
+   `$HOME/.config/anvil/settings.local.toml`);
+4. a trusted workspace `.anvil.toml`.
+
+The local patch is user-owned and loaded after the user file but before the
+trusted project file. It is never discovered inside the workspace;
+`ANVIL_SETTINGS_LOCAL` must resolve outside it. `ANVIL_SETTINGS` remains a
+complete override and disables the user, local, and project layers.
+
+The local patch has the same user-level key permissions as the user file,
+including `[lsp.profiles]`, `[lsp.commands]`, and `[lsp.roots]` entries.
 
 Editor, search, LSP, completion, watch, and buffer-limit behavior is file-only.
 Per-setting environment overrides were removed by
@@ -30,6 +41,7 @@ its own stable `cli` origin.
 - `default`
 - `startup override` for `ANVIL_THEME`
 - the user settings path
+- the local settings path (`local` source)
 - the trusted project settings path
 
 The retained presentation overrides (`ANVIL_REDUCED_MOTION`,
@@ -43,21 +55,38 @@ the ignored path and reason, for example:
 project file ignored: /repo/.anvil.toml (workspace root is untrusted)
 ```
 
-An explicit `ANVIL_SETTINGS` file replaces the project layer; an existing
-project file is then reported as ignored with that reason.
+An explicit `ANVIL_SETTINGS` file replaces the user, local, and project layers;
+existing files are then reported as ignored with that reason.
 
 `:config-reload` reports the settings files that actually loaded and appends
 ignored project files with their reason. A parse failure is reported as an
 error containing the file path and parser location; it does not silently
 replace the failure with defaults.
 
+## Merge policy
+
+The file layers use one fixed policy:
+
+| Value shape | Behavior |
+|---|---|
+| table | deep merge |
+| scalar | replace |
+| array | replace |
+| omitted key | inherit |
+| explicit empty array | clear the inherited array |
+
+No current setting uses append. A future list-valued setting must declare an
+opt-in append policy and its element identity/duplicate rule in the registry;
+a layer cannot choose append for itself, and project layers cannot append.
+
 ## Saving and reset
 
 The `:settings` overlay saves only explicit user overrides. Resetting a row
-removes its user key and re-resolves the value from the trusted project or
-built-in default. `ANVIL_*` values are never copied into the user file by a
-save. Comments and unknown keys in the existing file are preserved, while
-unknown keys remain load errors on the next reload.
+removes its user key and re-resolves the value from the local layer, then the
+trusted project or built-in default. `ANVIL_*` values are never copied into
+the user file by a save, and the user-local patch is never rewritten by
+`:settings`. Comments and unknown keys in the existing user file are
+preserved, while unknown keys remain load errors on the next reload.
 
 ## Export and import
 
@@ -125,17 +154,20 @@ selected field's source. Saving still writes only the user global layer.
 
 ## Environment inventory
 
-Inventory date: 2026-12-09. ADR-0075 removed per-setting editor/search/LSP/
+Inventory date: 2026-12-11. ADR-0075 removed per-setting editor/search/LSP/
 completion environment overrides. The remaining settings-related variables are
-only the complete-file override and retained presentation inputs.
+the complete-file override, the local patch path, and retained presentation
+inputs.
 
 `ANVIL_SETTINGS` is a complete-file override, not a per-field settings layer.
-It must be tracked and tested separately.
+`ANVIL_SETTINGS_LOCAL` selects the optional user-local patch and must resolve
+outside the workspace. Both are tracked and tested separately.
 
 | Class | Count | Variables |
 |---|---:|---|
 | Per-field editor/search/LSP/completion behavior | 0 | removed by ADR-0075 |
 | Complete-file override | 1 | `ANVIL_SETTINGS` |
+| Local settings path | 1 | `ANVIL_SETTINGS_LOCAL` |
 | Presentation/bootstrap | 3 | `ANVIL_THEME`, `ANVIL_HIGH_CONTRAST`, `ANVIL_REDUCED_MOTION` |
 | LSP language command override | 0 | removed by ADR-0075; use `[lsp.commands]`, `[lsp.profiles]`, or `[lsp.roots]` |
 

@@ -155,6 +155,7 @@ impl Model {
             settings,
             sources,
             user,
+            local: _,
             project,
             inherited,
             languages,

@@ -735,6 +735,7 @@ fn setting_schema(def: &SettingDef) -> serde_json::Value {
 pub(crate) enum SettingsOrigin {
     Default,
     User,
+    Local,
     Project,
     StartupOverride,
 }
@@ -743,6 +744,7 @@ pub(crate) enum SettingsOrigin {
 pub(crate) struct SettingsSources {
     origins: BTreeMap<SettingsKey, SettingsOrigin>,
     user: Option<PathBuf>,
+    local: Option<PathBuf>,
     project: Option<PathBuf>,
     ignored: Vec<(PathBuf, String)>,
 }
@@ -759,6 +761,11 @@ impl SettingsSources {
         match self.origin(key) {
             SettingsOrigin::Default => "default".to_owned(),
             SettingsOrigin::StartupOverride => "startup override".to_owned(),
+            SettingsOrigin::Local => self
+                .local
+                .as_ref()
+                .map(|path| path.display().to_string())
+                .unwrap_or_else(|| "local".to_owned()),
             SettingsOrigin::User => self
                 .user
                 .as_ref()
@@ -775,6 +782,11 @@ impl SettingsSources {
     pub(crate) fn layer_files(&self) -> Vec<PathBuf> {
         let mut files = Vec::new();
         if let Some(path) = &self.user {
+            files.push(path.clone());
+        }
+        if let Some(path) = &self.local
+            && !files.contains(path)
+        {
             files.push(path.clone());
         }
         if let Some(path) = &self.project
@@ -803,6 +815,7 @@ pub(crate) struct LoadedSettings {
     pub(crate) settings: Settings,
     pub(crate) sources: SettingsSources,
     pub(crate) user: SettingsPatch,
+    pub(crate) local: SettingsPatch,
     pub(crate) project: SettingsPatch,
     pub(crate) inherited: Settings,
     pub(crate) languages: LanguageOverlays,
@@ -973,6 +986,11 @@ impl SettingsCheck {
 
 pub fn settings_check(workspace: &Path, project_trusted: bool) -> SettingsCheck {
     let user = path().ok();
+    let local = if explicit_settings_path().is_some() {
+        None
+    } else {
+        local_path(workspace).ok().flatten()
+    };
     let project = workspace.join(PROJECT_SETTINGS);
     let language_user = languages_path().ok();
     let language_project = workspace.join(".anvil/languages.toml");
@@ -990,6 +1008,7 @@ pub fn settings_check(workspace: &Path, project_trusted: bool) -> SettingsCheck 
     let mut layers = Vec::new();
     for (role, path) in [
         ("global-user", user),
+        ("global-local", local.clone()),
         ("global-project", Some(project)),
         ("language-user", language_user),
         ("language-project", Some(language_project)),
@@ -1014,6 +1033,7 @@ pub fn settings_check(workspace: &Path, project_trusted: bool) -> SettingsCheck 
                     explicit: loaded
                         .project
                         .value(def.key)
+                        .or_else(|| loaded.local.value(def.key))
                         .or_else(|| loaded.user.value(def.key)),
                     source: loaded.sources.label(def.key),
                     introduced: def.introduced(),
@@ -1058,7 +1078,7 @@ pub fn settings_check(workspace: &Path, project_trusted: bool) -> SettingsCheck 
                     let tool = settings.as_ref().map(|settings| settings.tool.clone());
                     let source = settings.as_ref().map(|settings| {
                         if settings.source == anvil_lsp_client::ToolSource::UserCommands
-                            && lsp_profile(&probe).is_some()
+                            && lsp_profile_with_root(&probe, workspace).is_some()
                         {
                             "user-profile".to_owned()
                         } else {
@@ -1129,13 +1149,37 @@ fn settings_value(settings: &Settings, key: SettingsKey) -> String {
     }
 }
 
-pub(crate) fn lsp_profile(probe: &Path) -> Option<anvil_lsp_client::LspSettings> {
-    let settings_path = path().ok()?;
-    if !settings_path.exists() || fs::metadata(&settings_path).ok()?.len() > MAX_BYTES {
+fn lsp_settings_patch(workspace: &Path) -> Option<SettingsPatch> {
+    let local = if explicit_settings_path().is_some() {
+        None
+    } else {
+        local_path(workspace).ok().flatten()
+    };
+    let mut merged = toml_edit::DocumentMut::new();
+    let mut found = false;
+    for settings_path in [path().ok(), local] {
+        let Some(settings_path) = settings_path else {
+            continue;
+        };
+        if !settings_path.exists() {
+            continue;
+        }
+        let text = read_settings_text(&settings_path).ok()?;
+        let document = text.parse::<toml_edit::DocumentMut>().ok()?;
+        merge_document(&mut merged, &document);
+        found = true;
+    }
+    if !found {
         return None;
     }
-    let text = fs::read_to_string(&settings_path).ok()?;
-    let file: SettingsPatch = toml_edit::de::from_str(&text).ok()?;
+    toml_edit::de::from_str(&merged.to_string()).ok()
+}
+
+pub(crate) fn lsp_profile_with_root(
+    probe: &Path,
+    workspace: &Path,
+) -> Option<anvil_lsp_client::LspSettings> {
+    let file = lsp_settings_patch(workspace)?;
     let extension = probe
         .extension()
         .and_then(|extension| extension.to_str())?
@@ -1172,21 +1216,8 @@ pub struct ExplicitLspProfile {
     pub tool: String,
 }
 
-pub fn explicit_lsp_profiles() -> Vec<ExplicitLspProfile> {
-    let Some(settings_path) = path().ok() else {
-        return Vec::new();
-    };
-    if !settings_path.exists()
-        || fs::metadata(&settings_path)
-            .ok()
-            .is_none_or(|m| m.len() > MAX_BYTES)
-    {
-        return Vec::new();
-    }
-    let Some(file) = fs::read_to_string(&settings_path)
-        .ok()
-        .and_then(|text| toml_edit::de::from_str::<SettingsPatch>(&text).ok())
-    else {
+pub fn explicit_lsp_profiles(workspace: &Path) -> Vec<ExplicitLspProfile> {
+    let Some(file) = lsp_settings_patch(workspace) else {
         return Vec::new();
     };
     file.lsp
@@ -1217,9 +1248,9 @@ pub fn explicit_lsp_profiles() -> Vec<ExplicitLspProfile> {
         .collect()
 }
 
-pub fn explicit_lsp_extensions() -> Vec<String> {
+pub fn explicit_lsp_extensions(workspace: &Path) -> Vec<String> {
     let mut extensions = BTreeSet::new();
-    for profile in explicit_lsp_profiles() {
+    for profile in explicit_lsp_profiles(workspace) {
         extensions.extend(profile.extensions);
     }
     extensions.into_iter().collect()
@@ -1298,36 +1329,17 @@ fn resolve_lsp_profile_command(
     }
 }
 
-pub(crate) fn lsp_command_override(
+pub(crate) fn lsp_command_override_with_root(
     language_id: &str,
     default_args: &[String],
+    workspace: &Path,
 ) -> Option<(String, Vec<String>)> {
-    let path = path().ok()?;
-    if !path.exists() {
-        return None;
-    }
-    if fs::metadata(&path).ok()?.len() > MAX_BYTES {
-        return None;
-    }
-    let text = fs::read_to_string(&path).ok()?;
-    let file: SettingsPatch = toml_edit::de::from_str(&text).ok()?;
+    let file = lsp_settings_patch(workspace)?;
     resolve_lsp_command(file.lsp.commands.get(language_id)?, default_args)
 }
 
 pub(crate) fn apply_lsp_root_profile(root: &Path, settings: &mut anvil_lsp_client::LspSettings) {
-    let Ok(path) = path() else {
-        return;
-    };
-    if fs::metadata(&path)
-        .ok()
-        .is_none_or(|metadata| metadata.len() > MAX_BYTES)
-    {
-        return;
-    }
-    let Some(file) = fs::read_to_string(&path)
-        .ok()
-        .and_then(|text| toml_edit::de::from_str::<SettingsPatch>(&text).ok())
-    else {
+    let Some(file) = lsp_settings_patch(root) else {
         return;
     };
     apply_lsp_root_profile_file(&file, root, settings);
@@ -1391,6 +1403,11 @@ pub(crate) fn load_for_workspace_with_sources(
     project_trusted: bool,
 ) -> Result<LoadedSettings, String> {
     let user = path()?;
+    let local = if explicit_settings_path().is_some() {
+        None
+    } else {
+        local_path(workspace)?
+    };
     let candidate = workspace.join(PROJECT_SETTINGS);
     let mut ignored = Vec::new();
     let project = if explicit_settings_path().is_some() {
@@ -1409,7 +1426,12 @@ pub(crate) fn load_for_workspace_with_sources(
         }
         None
     };
-    let mut loaded = load_from_layers_with_ignored(Some(&user), project.as_deref(), ignored)?;
+    let mut loaded = load_from_layers_with_ignored_and_local(
+        Some(&user),
+        local.as_deref(),
+        project.as_deref(),
+        ignored,
+    )?;
     let languages = load_language_overlays(workspace, project_trusted)?;
     loaded.sources.ignored.extend(languages.ignored.clone());
     loaded.warnings.extend(languages.warnings.clone());
@@ -1442,9 +1464,18 @@ fn load_from_layers_with_sources(
 ) -> Result<LoadedSettings, String> {
     load_from_layers_with_ignored(user, project, Vec::new())
 }
-
+#[cfg(test)]
 fn load_from_layers_with_ignored(
     user: Option<&Path>,
+    project: Option<&Path>,
+    ignored: Vec<(PathBuf, String)>,
+) -> Result<LoadedSettings, String> {
+    load_from_layers_with_ignored_and_local(user, None, project, ignored)
+}
+
+fn load_from_layers_with_ignored_and_local(
+    user: Option<&Path>,
+    local: Option<&Path>,
     project: Option<&Path>,
     ignored: Vec<(PathBuf, String)>,
 ) -> Result<LoadedSettings, String> {
@@ -1455,11 +1486,16 @@ fn load_from_layers_with_ignored(
     let mut merged = toml_edit::DocumentMut::new();
     let mut inherited_doc = toml_edit::DocumentMut::new();
     let mut user_patch = SettingsPatch::default();
+    let mut local_patch = SettingsPatch::default();
     let mut project_patch = SettingsPatch::default();
     let mut warnings = Vec::new();
     let mut has_project = false;
     let mut layers = Vec::new();
-    for (path, is_project) in [(user, false), (project, true)] {
+    for (path, origin) in [
+        (user, SettingsOrigin::User),
+        (local, SettingsOrigin::Local),
+        (project, SettingsOrigin::Project),
+    ] {
         let Some(path) = path else {
             continue;
         };
@@ -1474,6 +1510,7 @@ fn load_from_layers_with_ignored(
         let file: SettingsPatch = toml_edit::de::from_str(&document.to_string())
             .map_err(|error| format!("{}: invalid settings TOML: {error}", path.display()))?;
         validate_lsp_profiles(&file, path)?;
+        let is_project = origin == SettingsOrigin::Project;
         if is_project {
             if !file.lsp.commands.is_empty() {
                 return Err(format!(
@@ -1490,18 +1527,16 @@ fn load_from_layers_with_ignored(
             has_project = true;
             project_patch = file;
             merge_document(&mut inherited_doc, &document);
-        } else {
+        } else if origin == SettingsOrigin::User {
             user_patch = file;
+        } else if origin == SettingsOrigin::Local {
+            local_patch = file;
         }
-        let origin = if is_project {
-            SettingsOrigin::Project
-        } else {
-            SettingsOrigin::User
-        };
-        if is_project {
-            sources.project = Some(path.to_path_buf());
-        } else {
-            sources.user = Some(path.to_path_buf());
+        match origin {
+            SettingsOrigin::User => sources.user = Some(path.to_path_buf()),
+            SettingsOrigin::Local => sources.local = Some(path.to_path_buf()),
+            SettingsOrigin::Project => sources.project = Some(path.to_path_buf()),
+            SettingsOrigin::Default | SettingsOrigin::StartupOverride => {}
         }
         mark_layer_sources(&document, origin, &mut sources);
         merge_document(&mut merged, &document);
@@ -1533,6 +1568,7 @@ fn load_from_layers_with_ignored(
         settings,
         sources,
         user: user_patch,
+        local: local_patch,
         project: project_patch,
         inherited,
         languages: LanguageOverlays::default(),
@@ -1683,6 +1719,9 @@ fn read_settings_text(path: &Path) -> Result<String, String> {
     fs::read_to_string(path).map_err(|error| format!("cannot read {}: {error}", path.display()))
 }
 
+// Default merge policy: tables deep-merge, scalars and arrays replace, omission
+// inherits. No current registry setting opts into append; declare that policy
+// before adding the first list-valued setting.
 fn merge_document(base: &mut toml_edit::DocumentMut, overlay: &toml_edit::DocumentMut) {
     merge_table(base.as_table_mut(), overlay.as_table());
 }
@@ -2095,6 +2134,68 @@ pub(crate) fn path() -> Result<PathBuf, String> {
     Ok(PathBuf::from(home).join(".config/anvil/settings.toml"))
 }
 
+fn explicit_local_path() -> Option<PathBuf> {
+    let explicit = std::env::var_os("ANVIL_SETTINGS_LOCAL")?;
+    let explicit = explicit.to_string_lossy();
+    (!explicit.trim().is_empty()).then(|| PathBuf::from(explicit.into_owned()))
+}
+
+pub(crate) fn local_path(workspace: &Path) -> Result<Option<PathBuf>, String> {
+    if let Some(path) = explicit_local_path() {
+        if path_is_inside_workspace(&path, workspace) {
+            return Err(format!(
+                "ANVIL_SETTINGS_LOCAL must resolve outside the workspace: {}",
+                path.display()
+            ));
+        }
+        return Ok(Some(path));
+    }
+    let path = if let Some(config) = std::env::var_os("XDG_CONFIG_HOME") {
+        let config = config.to_string_lossy();
+        if config.trim().is_empty() {
+            local_path_from_home()?
+        } else {
+            PathBuf::from(config.into_owned()).join("anvil/settings.local.toml")
+        }
+    } else {
+        local_path_from_home()?
+    };
+    if path_is_inside_workspace(&path, workspace) {
+        return Err(format!(
+            "local settings path must resolve outside the workspace: {}",
+            path.display()
+        ));
+    }
+    Ok(Some(path))
+}
+
+fn local_path_from_home() -> Result<PathBuf, String> {
+    let home = std::env::var_os("HOME")
+        .ok_or_else(|| "cannot resolve local settings path: HOME is unset".to_owned())?;
+    Ok(PathBuf::from(home).join(".config/anvil/settings.local.toml"))
+}
+
+fn path_is_inside_workspace(path: &Path, workspace: &Path) -> bool {
+    let workspace = workspace
+        .canonicalize()
+        .unwrap_or_else(|_| workspace.to_path_buf());
+    let candidate = if path.is_absolute() {
+        path.to_path_buf()
+    } else {
+        std::env::current_dir()
+            .unwrap_or_else(|_| workspace.to_path_buf())
+            .join(path)
+    };
+    let candidate = candidate.canonicalize().unwrap_or_else(|_| {
+        candidate
+            .parent()
+            .and_then(|parent| parent.canonicalize().ok())
+            .map(|parent| parent.join(candidate.file_name().unwrap_or_default()))
+            .unwrap_or(candidate)
+    });
+    candidate.starts_with(workspace)
+}
+
 pub(crate) fn languages_path() -> Result<PathBuf, String> {
     if let Some(config) = std::env::var_os("XDG_CONFIG_HOME") {
         let config = config.to_string_lossy();
@@ -2114,6 +2215,11 @@ pub(crate) fn watch_paths(workspace: &Path, project_trusted: bool) -> Vec<PathBu
     }
     if explicit_settings_path().is_some() {
         return paths;
+    }
+    if let Ok(Some(path)) = local_path(workspace)
+        && !paths.contains(&path)
+    {
+        paths.push(path);
     }
     if project_trusted {
         paths.push(workspace.join(PROJECT_SETTINGS));
@@ -2643,6 +2749,14 @@ pub(crate) static TEST_ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(()
 mod tests {
     use super::*;
 
+    fn load_with_local(
+        user: Option<&Path>,
+        local: Option<&Path>,
+        project: Option<&Path>,
+    ) -> Result<LoadedSettings, String> {
+        load_from_layers_with_ignored_and_local(user, local, project, Vec::new())
+    }
+
     #[test]
     fn defaults_are_explicit() {
         assert_eq!(
@@ -2875,8 +2989,9 @@ mod tests {
         .expect("settings");
         let previous = std::env::var_os("ANVIL_SETTINGS");
         unsafe { std::env::set_var("ANVIL_SETTINGS", &settings_path) };
-        let profile = lsp_profile(Path::new("main.lua")).expect("explicit profile");
-        let unrelated = lsp_profile(Path::new("main.rs"));
+        let profile =
+            lsp_profile_with_root(Path::new("main.lua"), Path::new(".")).expect("explicit profile");
+        let unrelated = lsp_profile_with_root(Path::new("main.rs"), Path::new("."));
         unsafe {
             match previous {
                 Some(value) => std::env::set_var("ANVIL_SETTINGS", value),
@@ -2892,6 +3007,76 @@ mod tests {
         assert_eq!(profile.env["LUA_LOG"], "debug");
         assert_eq!(profile.settings["diagnostics"], true);
         assert!(unrelated.is_none());
+    }
+
+    #[test]
+    fn local_lsp_metadata_overrides_user_settings() {
+        let _guard = TEST_ENV_LOCK
+            .lock()
+            .unwrap_or_else(|error| error.into_inner());
+        let directory = tempfile::tempdir().expect("tempdir");
+        let workspace = directory.path().join("workspace");
+        fs::create_dir_all(&workspace).expect("workspace");
+        let config = directory.path().join("config");
+        fs::create_dir_all(config.join("anvil")).expect("config");
+        let user = config.join("anvil/settings.toml");
+        let local = directory.path().join("settings.local.toml");
+        fs::write(
+            &user,
+            "[lsp.commands]\nrust = \"/user/rust-analyzer\"\n\
+             [lsp.profiles.lua]\nextensions = [\"lua\"]\ncommand = \"/user/lua\"\n",
+        )
+        .expect("user");
+        let root_key = workspace
+            .canonicalize()
+            .unwrap_or_else(|_| workspace.clone())
+            .to_string_lossy()
+            .into_owned();
+        fs::write(
+            &local,
+            format!(
+                "[lsp.commands]\nrust = \"/local/rust-analyzer\"\n\
+                 [lsp.profiles.lua]\nextensions = [\"lua\"]\ncommand = \"/local/lua\"\n\
+                 [lsp.roots.\"{root_key}\".lua]\ncommand = \"/local/root-lua\"\n"
+            ),
+        )
+        .expect("local");
+        let previous_settings = std::env::var_os("ANVIL_SETTINGS");
+        let previous_local = std::env::var_os("ANVIL_SETTINGS_LOCAL");
+        let previous_config = std::env::var_os("XDG_CONFIG_HOME");
+        unsafe {
+            std::env::remove_var("ANVIL_SETTINGS");
+            std::env::set_var("ANVIL_SETTINGS_LOCAL", &local);
+            std::env::set_var("XDG_CONFIG_HOME", &config);
+        }
+        let mut profile =
+            lsp_profile_with_root(Path::new("main.lua"), &workspace).expect("local profile");
+        let command = lsp_command_override_with_root("rust", &[], &workspace)
+            .expect("local command")
+            .0;
+        let explicit = explicit_lsp_profiles(&workspace);
+        apply_lsp_root_profile(&workspace, &mut profile);
+        unsafe {
+            match previous_settings {
+                Some(value) => std::env::set_var("ANVIL_SETTINGS", value),
+                None => std::env::remove_var("ANVIL_SETTINGS"),
+            }
+            match previous_local {
+                Some(value) => std::env::set_var("ANVIL_SETTINGS_LOCAL", value),
+                None => std::env::remove_var("ANVIL_SETTINGS_LOCAL"),
+            }
+            match previous_config {
+                Some(value) => std::env::set_var("XDG_CONFIG_HOME", value),
+                None => std::env::remove_var("XDG_CONFIG_HOME"),
+            }
+        }
+        assert_eq!(profile.tool, "/local/root-lua");
+        assert_eq!(command, "/local/rust-analyzer");
+        assert!(
+            explicit
+                .iter()
+                .any(|profile| profile.language_id == "lua" && profile.tool == "/local/lua")
+        );
     }
 
     #[test]
@@ -2916,7 +3101,7 @@ mod tests {
             std::env::set_var("ANVIL_SETTINGS", &settings_path);
             std::env::set_var("ANVIL_TSSERVER", &tsserver);
         }
-        let profile = lsp_profile(Path::new("main.ts")).expect("profile");
+        let profile = lsp_profile_with_root(Path::new("main.ts"), Path::new(".")).expect("profile");
         unsafe {
             match previous_settings {
                 Some(value) => std::env::set_var("ANVIL_SETTINGS", value),
@@ -3056,6 +3241,21 @@ mod tests {
     }
 
     #[test]
+    fn merge_defaults_deep_merge_replace_and_clear() {
+        let mut base = "[table]\nkeep = 1\nlist = [\"a\"]\n"
+            .parse::<toml_edit::DocumentMut>()
+            .expect("base");
+        let overlay = "[table]\nlist = []\nnew = 2\n"
+            .parse::<toml_edit::DocumentMut>()
+            .expect("overlay");
+        merge_document(&mut base, &overlay);
+        let value: serde_json::Value = toml_edit::de::from_str(&base.to_string()).expect("merged");
+        assert_eq!(value["table"]["keep"], 1);
+        assert_eq!(value["table"]["new"], 2);
+        assert_eq!(value["table"]["list"], serde_json::json!([]));
+    }
+
+    #[test]
     fn project_icon_table_does_not_block_settings() {
         let directory = tempfile::tempdir().expect("tempdir");
         let user = directory.path().join("user.toml");
@@ -3104,6 +3304,132 @@ mod tests {
             SettingsOrigin::Default
         );
         assert_eq!(loaded.sources.layer_files(), vec![user, project]);
+    }
+
+    #[test]
+    fn local_layer_sits_between_user_and_project() {
+        let directory = tempfile::tempdir().expect("tempdir");
+        let user = directory.path().join("settings.toml");
+        let local = directory.path().join("settings.local.toml");
+        let project = directory.path().join(PROJECT_SETTINGS);
+        fs::write(&user, "[editor]\nsoft_wrap = false\nscroll_margin = 2\n")
+            .expect("user settings");
+        fs::write(&local, "[editor]\nsoft_wrap = true\nscroll_margin = 4\n")
+            .expect("local settings");
+        fs::write(&project, "[editor]\nscroll_margin = 6\n").expect("project settings");
+
+        let loaded = load_with_local(Some(&user), Some(&local), Some(&project)).expect("load");
+        assert!(loaded.settings.editor.soft_wrap);
+        assert_eq!(loaded.settings.editor.scroll_margin, 6);
+        assert_eq!(
+            loaded.sources.origin(SettingsKey::SoftWrap),
+            SettingsOrigin::Local
+        );
+        assert_eq!(
+            loaded.sources.origin(SettingsKey::ScrollMargin),
+            SettingsOrigin::Project
+        );
+        assert_eq!(loaded.sources.layer_files(), vec![user, local, project]);
+        let label = loaded.sources.label(SettingsKey::SoftWrap);
+        assert!(label.contains("settings.local.toml"), "{label}");
+    }
+
+    #[test]
+    fn local_settings_path_must_be_outside_workspace() {
+        let _guard = TEST_ENV_LOCK
+            .lock()
+            .unwrap_or_else(|error| error.into_inner());
+        let directory = tempfile::tempdir().expect("tempdir");
+        let workspace = directory.path().join("workspace");
+        fs::create_dir_all(&workspace).expect("workspace");
+        let previous = std::env::var_os("ANVIL_SETTINGS_LOCAL");
+        unsafe {
+            std::env::set_var(
+                "ANVIL_SETTINGS_LOCAL",
+                workspace.join("settings.local.toml"),
+            );
+        }
+        let result = local_path(&workspace);
+        unsafe {
+            match previous {
+                Some(value) => std::env::set_var("ANVIL_SETTINGS_LOCAL", value),
+                None => std::env::remove_var("ANVIL_SETTINGS_LOCAL"),
+            }
+        }
+        assert!(result.is_err(), "local path inside workspace was accepted");
+    }
+
+    #[test]
+    fn watch_paths_include_local_before_project() {
+        let _guard = TEST_ENV_LOCK
+            .lock()
+            .unwrap_or_else(|error| error.into_inner());
+        let directory = tempfile::tempdir().expect("tempdir");
+        let workspace = directory.path().join("workspace");
+        fs::create_dir_all(&workspace).expect("workspace");
+        let local = directory.path().join("local.toml");
+        let previous_settings = std::env::var_os("ANVIL_SETTINGS");
+        let previous_local = std::env::var_os("ANVIL_SETTINGS_LOCAL");
+        let previous_config = std::env::var_os("XDG_CONFIG_HOME");
+        unsafe {
+            std::env::remove_var("ANVIL_SETTINGS");
+            std::env::set_var("ANVIL_SETTINGS_LOCAL", &local);
+            std::env::set_var("XDG_CONFIG_HOME", directory.path().join("config"));
+        }
+        let paths = watch_paths(&workspace, true);
+        unsafe {
+            match previous_settings {
+                Some(value) => std::env::set_var("ANVIL_SETTINGS", value),
+                None => std::env::remove_var("ANVIL_SETTINGS"),
+            }
+            match previous_local {
+                Some(value) => std::env::set_var("ANVIL_SETTINGS_LOCAL", value),
+                None => std::env::remove_var("ANVIL_SETTINGS_LOCAL"),
+            }
+            match previous_config {
+                Some(value) => std::env::set_var("XDG_CONFIG_HOME", value),
+                None => std::env::remove_var("XDG_CONFIG_HOME"),
+            }
+        }
+        let local_index = paths.iter().position(|path| path == &local).expect("local");
+        let project_index = paths
+            .iter()
+            .position(|path| path == &workspace.join(PROJECT_SETTINGS))
+            .expect("project");
+        assert!(local_index < project_index);
+    }
+
+    #[test]
+    fn explicit_settings_disables_the_local_layer() {
+        let _guard = TEST_ENV_LOCK
+            .lock()
+            .unwrap_or_else(|error| error.into_inner());
+        let directory = tempfile::tempdir().expect("tempdir");
+        let workspace = directory.path().join("workspace");
+        fs::create_dir_all(&workspace).expect("workspace");
+        let user = directory.path().join("settings.toml");
+        let local = directory.path().join("settings.local.toml");
+        fs::write(&user, "[editor]\nscroll_margin = 2\n").expect("user");
+        fs::write(&local, "[editor]\nscroll_margin = 9\n").expect("local");
+        let previous_settings = std::env::var_os("ANVIL_SETTINGS");
+        let previous_local = std::env::var_os("ANVIL_SETTINGS_LOCAL");
+        unsafe {
+            std::env::set_var("ANVIL_SETTINGS", &user);
+            std::env::set_var("ANVIL_SETTINGS_LOCAL", &local);
+        }
+        let loaded = load_for_workspace_with_sources(&workspace, true).expect("load");
+        unsafe {
+            match previous_settings {
+                Some(value) => std::env::set_var("ANVIL_SETTINGS", value),
+                None => std::env::remove_var("ANVIL_SETTINGS"),
+            }
+            match previous_local {
+                Some(value) => std::env::set_var("ANVIL_SETTINGS_LOCAL", value),
+                None => std::env::remove_var("ANVIL_SETTINGS_LOCAL"),
+            }
+        }
+        assert_eq!(loaded.settings.editor.scroll_margin, 2);
+        assert!(!loaded.sources.layer_files().contains(&local));
     }
 
     #[test]
@@ -3837,6 +4163,61 @@ mod language_settings_tests {
             !tools.is_empty() && tools.iter().all(|tool| tool.get("source").is_some())
         }));
         assert!(report.text().contains("field editor.soft_wrap"));
+    }
+
+    #[test]
+    fn settings_check_reports_local_source_and_layer() {
+        let _guard = TEST_ENV_LOCK
+            .lock()
+            .unwrap_or_else(|error| error.into_inner());
+        let directory = tempfile::tempdir().expect("tempdir");
+        let workspace = directory.path().join("workspace");
+        fs::create_dir_all(&workspace).expect("workspace");
+        let local = directory.path().join("settings.local.toml");
+        fs::write(&local, "[editor]\nscroll_margin = 5\n").expect("local");
+        let previous_settings = std::env::var_os("ANVIL_SETTINGS");
+        let previous_local = std::env::var_os("ANVIL_SETTINGS_LOCAL");
+        let previous_config = std::env::var_os("XDG_CONFIG_HOME");
+        unsafe {
+            std::env::remove_var("ANVIL_SETTINGS");
+            std::env::set_var("ANVIL_SETTINGS_LOCAL", &local);
+            std::env::set_var("XDG_CONFIG_HOME", directory.path().join("config"));
+        }
+        let report = settings_check(&workspace, false);
+        unsafe {
+            match previous_settings {
+                Some(value) => std::env::set_var("ANVIL_SETTINGS", value),
+                None => std::env::remove_var("ANVIL_SETTINGS"),
+            }
+            match previous_local {
+                Some(value) => std::env::set_var("ANVIL_SETTINGS_LOCAL", value),
+                None => std::env::remove_var("ANVIL_SETTINGS_LOCAL"),
+            }
+            match previous_config {
+                Some(value) => std::env::set_var("XDG_CONFIG_HOME", value),
+                None => std::env::remove_var("XDG_CONFIG_HOME"),
+            }
+        }
+        let json = report.to_json();
+        let field = json["fields"]
+            .as_array()
+            .and_then(|fields| {
+                fields
+                    .iter()
+                    .find(|field| field["key"] == "editor.scroll_margin")
+            })
+            .expect("local field");
+        assert_eq!(field["value"], "5");
+        assert!(
+            field["source"]
+                .as_str()
+                .is_some_and(|source| source.contains("settings.local.toml"))
+        );
+        assert!(
+            json["layers"].as_array().is_some_and(|layers| {
+                layers.iter().any(|layer| layer["role"] == "global-local")
+            })
+        );
     }
 
     #[test]

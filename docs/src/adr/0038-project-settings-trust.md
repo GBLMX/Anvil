@@ -28,12 +28,13 @@ merely by being opened.
    ```text
    built-in defaults
    < user settings.toml
+   < local settings.local.toml
    < trusted project .anvil.toml
    < ANVIL_SETTINGS
    ```
-4. `ANVIL_SETTINGS` remains a complete file override. When it is set, neither
-   the user file nor the project file is read. This preserves existing test and
-   deployment behavior.
+4. `ANVIL_SETTINGS` remains a complete file override. When it is set, the
+   user, local, and project files are not read. This preserves existing test
+   and deployment behavior.
 5. Project settings may set theme, editor, search, and UI keys, and
    `[lsp] inlay_hints`. They must not set `[lsp.commands]`; that table is
    rejected with the project path in the error.

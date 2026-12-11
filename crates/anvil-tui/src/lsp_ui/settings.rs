@@ -7,6 +7,7 @@ use anvil_module::language::LanguageToolingService;
 
 pub(crate) fn lsp_settings_with_service(
     path: &Path,
+    root: &Path,
     service: Option<&dyn LanguageToolingService>,
 ) -> Option<LspSettings> {
     if let Some(settings) = service
@@ -15,11 +16,11 @@ pub(crate) fn lsp_settings_with_service(
     {
         return Some(settings);
     }
-    if let Some(settings) = crate::settings::lsp_profile(path) {
+    if let Some(settings) = crate::settings::lsp_profile_with_root(path, root) {
         return Some(settings);
     }
     anvil_lsp_client::lsp_settings_with_service(path, None, |language_id, default_args| {
-        crate::settings::lsp_command_override(language_id, default_args)
+        crate::settings::lsp_command_override_with_root(language_id, default_args, root)
     })
 }
 
@@ -28,7 +29,7 @@ pub(crate) fn lsp_settings_with_root(
     root: &Path,
     service: Option<&dyn LanguageToolingService>,
 ) -> Option<LspSettings> {
-    let mut settings = lsp_settings_with_service(path, service)?;
+    let mut settings = lsp_settings_with_service(path, root, service)?;
     crate::settings::apply_lsp_root_profile(root, &mut settings);
     Some(settings)
 }
@@ -52,7 +53,8 @@ mod tests {
         .expect("settings");
         let previous = std::env::var_os("ANVIL_SETTINGS");
         unsafe { std::env::set_var("ANVIL_SETTINGS", &settings) };
-        let resolved = lsp_settings_with_service(Path::new("main.lua"), None).expect("profile");
+        let resolved = lsp_settings_with_service(Path::new("main.lua"), Path::new("."), None)
+            .expect("profile");
         unsafe {
             match previous {
                 Some(value) => std::env::set_var("ANVIL_SETTINGS", value),

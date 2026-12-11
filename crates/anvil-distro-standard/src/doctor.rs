@@ -704,7 +704,7 @@ fn check_lsp_catalog() -> DoctorCheck {
             "fix settings.toml before configuring explicit LSP profiles",
         );
     }
-    lsp_catalog_check(&anvil_tui::explicit_lsp_profiles())
+    lsp_catalog_check(&anvil_tui::explicit_lsp_profiles(&workspace))
 }
 
 fn lsp_catalog_check(profiles: &[anvil_tui::ExplicitLspProfile]) -> DoctorCheck {
