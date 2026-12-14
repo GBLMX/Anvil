@@ -150,16 +150,36 @@ pub(crate) fn command_palette_row_at(
     (index < palette.table.filtered().len()).then_some(index)
 }
 
-fn list_row_at(popup: Rect, start: usize, len: usize, col: u16, row: u16) -> Option<usize> {
-    let inner = Rect {
+fn list_inner(popup: Rect) -> Rect {
+    Rect {
         x: popup.x + 1,
         y: popup.y + 1,
         width: popup.width.saturating_sub(2),
         height: popup.height.saturating_sub(2),
-    };
+    }
+}
+
+fn list_row_at(popup: Rect, start: usize, len: usize, col: u16, row: u16) -> Option<usize> {
+    let inner = list_inner(popup);
     if !rect_contains(inner, col, row) {
         return None;
     }
+    let index = start + usize::from(row - inner.y);
+    (index < len).then_some(index)
+}
+
+fn selected_list_row_at(
+    popup: Rect,
+    selected: usize,
+    len: usize,
+    col: u16,
+    row: u16,
+) -> Option<usize> {
+    let inner = list_inner(popup);
+    if !rect_contains(inner, col, row) {
+        return None;
+    }
+    let start = selected.saturating_sub(inner.height.saturating_sub(1) as usize);
     let index = start + usize::from(row - inner.y);
     (index < len).then_some(index)
 }
@@ -172,19 +192,13 @@ pub(crate) fn command_completion_row_at(
 ) -> Option<usize> {
     let completion = model.overlays.command_completion.as_ref()?;
     let popup = command_completion_rect(area, completion.filtered().len());
-    let inner = Rect {
-        x: popup.x + 1,
-        y: popup.y + 1,
-        width: popup.width.saturating_sub(2),
-        height: popup.height.saturating_sub(2),
-    };
-    if !rect_contains(inner, col, row) {
-        return None;
-    }
-    let selected = completion.selected_index();
-    let start = selected.saturating_sub(inner.height.saturating_sub(1) as usize);
-    let index = start + usize::from(row - inner.y);
-    (index < completion.filtered().len()).then_some(index)
+    selected_list_row_at(
+        popup,
+        completion.selected_index(),
+        completion.filtered().len(),
+        col,
+        row,
+    )
 }
 
 pub(crate) fn code_action_row_at(model: &Model, area: Rect, col: u16, row: u16) -> Option<usize> {
@@ -201,19 +215,13 @@ pub(crate) fn document_symbol_row_at(
 ) -> Option<usize> {
     let symbols = model.overlays.lsp_results.document_symbols.as_ref()?;
     let popup = document_symbols_rect(area, symbols.items.len());
-    let visible = popup.height.saturating_sub(2) as usize;
-    let start = symbols.selected.saturating_sub(visible.saturating_sub(1));
-    list_row_at(popup, start, symbols.items.len(), col, row)
+    selected_list_row_at(popup, symbols.selected, symbols.items.len(), col, row)
 }
 
 pub(crate) fn reference_row_at(model: &Model, area: Rect, col: u16, row: u16) -> Option<usize> {
     let references = model.overlays.lsp_results.references.as_ref()?;
     let popup = document_symbols_rect(area, references.items.len());
-    let visible = popup.height.saturating_sub(2) as usize;
-    let start = references
-        .selected
-        .saturating_sub(visible.saturating_sub(1));
-    list_row_at(popup, start, references.items.len(), col, row)
+    selected_list_row_at(popup, references.selected, references.items.len(), col, row)
 }
 
 pub(crate) fn call_hierarchy_row_at(
@@ -224,9 +232,7 @@ pub(crate) fn call_hierarchy_row_at(
 ) -> Option<usize> {
     let calls = model.overlays.lsp_results.call_hierarchy.as_ref()?;
     let popup = document_symbols_rect(area, calls.items.len());
-    let visible = popup.height.saturating_sub(2) as usize;
-    let start = calls.selected.saturating_sub(visible.saturating_sub(1));
-    list_row_at(popup, start, calls.items.len(), col, row)
+    selected_list_row_at(popup, calls.selected, calls.items.len(), col, row)
 }
 
 pub(crate) fn buffer_picker_row_at(model: &Model, area: Rect, col: u16, row: u16) -> Option<usize> {
@@ -715,6 +721,9 @@ pub(crate) fn apply_diagnostic_underlines(spans: &mut Vec<Span<'_>>, ranges: &[(
     if ranges.is_empty() {
         return;
     }
+    let mut ranges = ranges.to_vec();
+    ranges.sort_unstable_by_key(|(start, _)| *start);
+    let mut range_index = 0;
     let mut result = Vec::new();
     let mut column = 0;
     for span in spans.drain(..) {
@@ -727,9 +736,12 @@ pub(crate) fn apply_diagnostic_underlines(spans: &mut Vec<Span<'_>>, ranges: &[(
             } else {
                 character.width().unwrap_or(0)
             };
-            let underlined = ranges
-                .iter()
-                .any(|(start, end)| column < *end && column + width.max(1) > *start);
+            while range_index < ranges.len() && ranges[range_index].1 <= column {
+                range_index += 1;
+            }
+            let underlined = range_index < ranges.len()
+                && column < ranges[range_index].1
+                && column + width.max(1) > ranges[range_index].0;
             let style = if underlined {
                 span.style
                     .fg(theme::error())
