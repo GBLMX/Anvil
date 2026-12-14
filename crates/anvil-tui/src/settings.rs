@@ -193,29 +193,20 @@ pub(crate) struct BufferSettingsCache {
 }
 
 pub(crate) fn language_id_for_path(path: &Path) -> Option<&'static str> {
-    match path
+    let extension = path
         .extension()
-        .and_then(|extension| extension.to_str())
-        .map(str::to_ascii_lowercase)
-        .as_deref()
-    {
-        Some("rs") => Some("rust"),
-        Some("go") => Some("go"),
-        Some("hs" | "lhs") => Some("haskell"),
-        Some("md" | "markdown") => Some("markdown"),
-        Some("py") => Some("python"),
-        Some("ts" | "tsx") => Some("typescript"),
-        Some("js" | "jsx") => Some("javascript"),
-        Some("json" | "jsonc") => Some("json"),
-        Some("toml") => Some("toml"),
-        Some("yaml" | "yml") => Some("yaml"),
-        Some("html" | "htm") => Some("html"),
-        Some("css") => Some("css"),
-        Some("c" | "h") => Some("c"),
-        Some("cc" | "cpp" | "cxx" | "hpp" | "hh" | "hxx") => Some("cpp"),
-        Some("sh" | "bash" | "zsh") => Some("bash"),
-        Some("lua") => Some("lua"),
-        _ => None,
+        .and_then(|extension| extension.to_str())?
+        .to_ascii_lowercase();
+    anvil_module::tool::lsp_tool_for_extension(&extension)
+        .and_then(|tool| tool.languages.first().copied())
+}
+
+fn language_overlay_aliases(language: &str) -> &'static [&'static str] {
+    match language {
+        "typescriptreact" => &["typescript"],
+        "javascriptreact" => &["javascript"],
+        "shellscript" => &["bash"],
+        _ => &[],
     }
 }
 
@@ -237,9 +228,15 @@ impl crate::Model {
             soft_wrap: global_soft_wrap,
             format_on_save: global_format_on_save,
         };
-        if let Some(language) = path.and_then(language_id_for_path)
-            && let Some(patch) = self.config.language_overlays.patches.get(language)
-        {
+        let patch = path.and_then(language_id_for_path).and_then(|language| {
+            let patches = &self.config.language_overlays.patches;
+            patches.get(language).or_else(|| {
+                language_overlay_aliases(language)
+                    .iter()
+                    .find_map(|alias| patches.get(*alias))
+            })
+        });
+        if let Some(patch) = patch {
             if let Some(value) = patch.soft_wrap {
                 effective.soft_wrap = value;
             }
@@ -4104,6 +4101,39 @@ mod language_settings_tests {
             Some(true)
         );
         assert!(document["languages"]["rust"].get("old_wrap").is_none());
+    }
+
+    #[test]
+    fn path_language_ids_follow_catalog_and_keep_overlay_aliases() {
+        assert_eq!(
+            language_id_for_path(Path::new("main.ts")),
+            Some("typescript")
+        );
+        assert_eq!(
+            language_id_for_path(Path::new("main.tsx")),
+            Some("typescriptreact")
+        );
+        assert_eq!(
+            language_id_for_path(Path::new("main.jsx")),
+            Some("javascriptreact")
+        );
+        assert_eq!(
+            language_id_for_path(Path::new("script.sh")),
+            Some("shellscript")
+        );
+        assert_eq!(language_id_for_path(Path::new("style.scss")), Some("scss"));
+        assert_eq!(
+            language_id_for_path(Path::new("document.tex")),
+            Some("latex")
+        );
+        assert_eq!(
+            language_id_for_path(Path::new("document.typ")),
+            Some("typst")
+        );
+        assert_eq!(language_id_for_path(Path::new("main.zig")), Some("zig"));
+        assert_eq!(language_overlay_aliases("typescriptreact"), &["typescript"]);
+        assert_eq!(language_overlay_aliases("javascriptreact"), &["javascript"]);
+        assert_eq!(language_overlay_aliases("shellscript"), &["bash"]);
     }
 
     #[test]
