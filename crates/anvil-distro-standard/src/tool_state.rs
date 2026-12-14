@@ -180,4 +180,15 @@ mod tests {
             0o600
         );
     }
+
+    #[test]
+    fn state_records_version_when_reported() {
+        let directory = tempfile::tempdir().expect("tempdir");
+        let mut tool = sample("Rust", "rust-analyzer");
+        tool.version = Some("rust-analyzer 1.2.3".to_owned());
+        record_installed_at(directory.path(), &[tool]).expect("state write");
+        let text = fs::read_to_string(directory.path().join("state.json")).expect("state");
+        let state: Value = serde_json::from_str(&text).expect("json");
+        assert_eq!(state["tools"]["rust"]["version"], "rust-analyzer 1.2.3");
+    }
 }

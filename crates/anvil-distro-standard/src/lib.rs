@@ -4,6 +4,7 @@ mod args;
 mod doctor;
 mod sandbox;
 mod setup;
+mod tool_probe;
 mod tool_state;
 
 use args::{Command, parse_args};

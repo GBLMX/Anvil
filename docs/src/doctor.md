@@ -44,7 +44,7 @@ The selected profile and capability details are included in
 | `sandbox` | structured capability report | warn when plugin/exec is degraded; error when untrusted plugins are disabled |
 | `lsp` | no | warn when no supported server is on `PATH` |
 | `lsp-catalog` | no | reports the five core built-in groups and explicit profile coverage; warns when an explicit profile executable is missing |
-| `tool-catalog` | no | reports declared LSP/formatter/DAP/test catalog counts |
+| `tool-catalog` | no | reports declared LSP/formatter/DAP/test counts; missing required catalog tools are errors, and present required tools report probed versions |
 | `environment-matrix` | no | reports terminal/color/remote/sandbox/runtime row; warns on degraded rows |
 
 `anvil-exec-runner` is resolved from `ANVIL_EXEC_RUNNER`, then the gateway

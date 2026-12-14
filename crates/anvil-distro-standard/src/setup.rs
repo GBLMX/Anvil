@@ -376,13 +376,18 @@ fn apply_setup(
             }
             return Ok(1);
         }
+        let tool = status.tool.clone().unwrap_or_default();
+        let path = status.tool.as_deref().and_then(resolve_existing);
+        let version = path
+            .as_deref()
+            .and_then(|path| crate::tool_probe::probe_version(&tool, path));
         installed.push(InstalledTool {
             language: status.name,
-            tool: status.tool.clone().unwrap_or_default(),
+            tool,
             provider: provider.label(),
             command: provider.command(),
-            path: status.tool.as_deref().and_then(resolve_existing),
-            version: None,
+            path,
+            version,
         });
     }
 

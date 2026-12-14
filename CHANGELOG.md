@@ -19,6 +19,9 @@ post-`0.5.0` feature line.
   kind, execution class, trigger, sources, and remediation; doctor also reports
   an `environment-matrix` row, and installed-tool state schema is now `2` with
   an optional tool version.
+- Installed tool state now records bounded version-probe output for tools
+  installed by `anvil setup`, and `anvil doctor` errors when a required
+  catalog tool is unavailable while reporting required tool versions.
 - Added startup visual color profiles (truecolor, 256-color, 16-color,
   `NO_COLOR`, and `TERM=dumb`), 16-color quantization, and a palette-only
   source gate. `NO_COLOR` no longer disables motion.

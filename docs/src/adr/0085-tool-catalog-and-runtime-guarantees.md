@@ -1,9 +1,9 @@
 # ADR-0085: Declarative Tool Catalog and Runtime Guarantees
 
-- Status: Accepted; partially implemented 2026-12-11: read-only catalog,
+- Status: Accepted; implemented 2026-12-14: read-only catalog,
   setup/doctor/:languages reporting, doctor environment row, visual profiles,
-  and state schema `2` landed; required-tool/version probes remain.
-- Version: 1.3.0
+  state schema `2`, required-tool probes, and bounded version probes landed.
+- Version: 1.4.0
 - Date: 2026-12-08
 - Owner: @GBLMX
 - Review after: 2027-06-06

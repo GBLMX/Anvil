@@ -130,7 +130,13 @@ supported.
 
 `$XDG_DATA_HOME/anvil/tools/state.json` records the provider, command, absolute
 path when resolved, and an optional `version` field. The current schema version
-is `2`; providers that cannot report a version write `null`.
+is `2`. `anvil setup apply` probes the installed executable with a bounded
+version command and records the first output line; tools without a version
+probe (such as `gofmt`) or failed probes write `null`.
+
+`anvil doctor` errors when a catalog entry marked `required` is unavailable and
+reports probed versions for required tools. Optional missing tools are not
+global doctor errors.
 
 The release layout still records its own composition. LSP servers remain
 external; the catalog is a report of resolved tools, not a bundle or daemon.

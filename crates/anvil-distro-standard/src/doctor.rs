@@ -748,25 +748,59 @@ fn check_lsp() -> DoctorCheck {
 }
 
 fn check_tool_catalog() -> DoctorCheck {
+    check_tool_catalog_with(anvil_module::tool::TOOL_CATALOG)
+}
+
+fn check_tool_catalog_with(catalog: &[anvil_module::tool::ToolSpec]) -> DoctorCheck {
     let count = |kind: anvil_module::tool::ToolKind| {
-        anvil_module::tool::TOOL_CATALOG
-            .iter()
-            .filter(|tool| tool.kind == kind)
-            .count()
+        catalog.iter().filter(|tool| tool.kind == kind).count()
     };
-    let total = anvil_module::tool::TOOL_CATALOG.len();
-    check(
-        "tool-catalog",
-        DoctorLevel::Ok,
-        format!(
-            "{total} declared tools: {} lsp, {} formatter, {} dap, {} test",
-            count(anvil_module::tool::ToolKind::Lsp),
-            count(anvil_module::tool::ToolKind::Formatter),
-            count(anvil_module::tool::ToolKind::Dap),
-            count(anvil_module::tool::ToolKind::Test),
-        ),
-        "",
-    )
+    let total = catalog.len();
+    let required = catalog
+        .iter()
+        .filter(|tool| tool.requirement == anvil_module::tool::ToolRequirement::Required)
+        .collect::<Vec<_>>();
+    let mut missing = Vec::new();
+    let mut versions = Vec::new();
+    for spec in &required {
+        let path = match spec.execution {
+            anvil_module::tool::ToolExecution::SearchPath => {
+                crate::tool_probe::resolve_tool(spec.tool)
+            }
+            anvil_module::tool::ToolExecution::AbsolutePath => {
+                let path = Path::new(spec.tool);
+                (path.is_absolute() && path.is_file()).then(|| path.to_path_buf())
+            }
+        };
+        match path {
+            None => missing.push(spec.id),
+            Some(path) => {
+                if let Some(version) = crate::tool_probe::probe_version(spec.tool, &path) {
+                    versions.push(format!("{}={version}", spec.id));
+                }
+            }
+        }
+    }
+    if !missing.is_empty() {
+        return check(
+            "tool-catalog",
+            DoctorLevel::Error,
+            format!("required tools missing: {}", missing.join(", ")),
+            "install the required tools or adjust the catalog requirement",
+        );
+    }
+    let mut message = format!(
+        "{total} declared tools: {} lsp, {} formatter, {} dap, {} test; {} required available",
+        count(anvil_module::tool::ToolKind::Lsp),
+        count(anvil_module::tool::ToolKind::Formatter),
+        count(anvil_module::tool::ToolKind::Dap),
+        count(anvil_module::tool::ToolKind::Test),
+        required.len(),
+    );
+    if !versions.is_empty() {
+        message.push_str(&format!("; versions: {}", versions.join(", ")));
+    }
+    check("tool-catalog", DoctorLevel::Ok, message, "")
 }
 
 fn lsp_executable_exists(command: &str) -> bool {
@@ -868,6 +902,59 @@ mod tests {
         assert!(report.message.contains("formatter"));
         assert!(report.message.contains("dap"));
         assert!(report.message.contains("test"));
+    }
+
+    fn catalog_spec(
+        id: &'static str,
+        tool: &'static str,
+        requirement: anvil_module::tool::ToolRequirement,
+    ) -> anvil_module::tool::ToolSpec {
+        anvil_module::tool::ToolSpec {
+            id,
+            name: id,
+            kind: anvil_module::tool::ToolKind::Lsp,
+            languages: &["rust"],
+            extensions: &["rs"],
+            tool,
+            provider: "builtin",
+            sources: &["search-path"],
+            requirement,
+            execution: anvil_module::tool::ToolExecution::SearchPath,
+            trigger: anvil_module::tool::ToolTrigger::Manual,
+            remediation: "install the tool",
+        }
+    }
+
+    #[test]
+    fn required_tools_error_when_missing_and_optional_tools_do_not() {
+        let optional = catalog_spec(
+            "optional-missing",
+            "/definitely/missing-tool",
+            anvil_module::tool::ToolRequirement::Optional,
+        );
+        let report = check_tool_catalog_with(&[optional]);
+        assert_eq!(report.level, DoctorLevel::Ok);
+
+        let required = catalog_spec(
+            "required-missing",
+            "/definitely/missing-tool",
+            anvil_module::tool::ToolRequirement::Required,
+        );
+        let report = check_tool_catalog_with(&[required]);
+        assert_eq!(report.level, DoctorLevel::Error);
+        assert!(report.message.contains("required-missing"));
+    }
+
+    #[test]
+    fn required_tools_present_pass_catalog_check() {
+        let required = catalog_spec(
+            "required-present",
+            "/bin/true",
+            anvil_module::tool::ToolRequirement::Required,
+        );
+        let report = check_tool_catalog_with(&[required]);
+        assert_eq!(report.level, DoctorLevel::Ok);
+        assert!(report.message.contains("1 required available"));
     }
 
     #[test]
