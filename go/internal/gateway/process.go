@@ -189,8 +189,7 @@ func (s *Server) exec(parent context.Context, req request, state *connectionStat
 	env := []string{}
 	if s.cgroup != "" {
 		env = append(env, "ANVIL_CGROUP_PATH="+s.cgroup)
-	}
-	if taskCount := userTaskCountEnv(); taskCount != "" {
+	} else if taskCount := userTaskCountEnv(); taskCount != "" {
 		env = append(env, taskCount)
 	}
 	result, err := execrunner.Run(ctx, execrunner.ProcessConfig{

@@ -144,8 +144,7 @@ func (s *Server) lspStart(ctx context.Context, req request, state *connectionSta
 	env := []string{}
 	if s.cgroup != "" {
 		env = append(env, "ANVIL_CGROUP_PATH="+s.cgroup)
-	}
-	if taskCount := userTaskCountEnv(); taskCount != "" {
+	} else if taskCount := userTaskCountEnv(); taskCount != "" {
 		env = append(env, taskCount)
 	}
 	manager, err := lsp.Start(ctx, lsp.Config{
