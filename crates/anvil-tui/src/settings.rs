@@ -1175,11 +1175,31 @@ fn lsp_settings_patch(workspace: &Path) -> Option<SettingsPatch> {
     toml_edit::de::from_str(&merged.to_string()).ok()
 }
 
+pub(crate) struct LspOverrides {
+    file: Option<SettingsPatch>,
+}
+
+impl LspOverrides {
+    pub(crate) fn load(workspace: &Path) -> Self {
+        Self {
+            file: lsp_settings_patch(workspace),
+        }
+    }
+}
+
 pub(crate) fn lsp_profile_with_root(
     probe: &Path,
     workspace: &Path,
 ) -> Option<anvil_lsp_client::LspSettings> {
-    let file = lsp_settings_patch(workspace)?;
+    let overrides = LspOverrides::load(workspace);
+    lsp_profile_with_overrides(probe, &overrides)
+}
+
+pub(crate) fn lsp_profile_with_overrides(
+    probe: &Path,
+    overrides: &LspOverrides,
+) -> Option<anvil_lsp_client::LspSettings> {
+    let file = overrides.file.as_ref()?;
     let extension = probe
         .extension()
         .and_then(|extension| extension.to_str())?
@@ -1329,20 +1349,40 @@ fn resolve_lsp_profile_command(
     }
 }
 
+#[cfg(test)]
 pub(crate) fn lsp_command_override_with_root(
     language_id: &str,
     default_args: &[String],
     workspace: &Path,
 ) -> Option<(String, Vec<String>)> {
-    let file = lsp_settings_patch(workspace)?;
+    let overrides = LspOverrides::load(workspace);
+    lsp_command_override_with_overrides(language_id, default_args, &overrides)
+}
+
+pub(crate) fn lsp_command_override_with_overrides(
+    language_id: &str,
+    default_args: &[String],
+    overrides: &LspOverrides,
+) -> Option<(String, Vec<String>)> {
+    let file = overrides.file.as_ref()?;
     resolve_lsp_command(file.lsp.commands.get(language_id)?, default_args)
 }
 
+#[cfg(test)]
 pub(crate) fn apply_lsp_root_profile(root: &Path, settings: &mut anvil_lsp_client::LspSettings) {
-    let Some(file) = lsp_settings_patch(root) else {
+    let overrides = LspOverrides::load(root);
+    apply_lsp_root_profile_with_overrides(root, &overrides, settings);
+}
+
+pub(crate) fn apply_lsp_root_profile_with_overrides(
+    root: &Path,
+    overrides: &LspOverrides,
+    settings: &mut anvil_lsp_client::LspSettings,
+) {
+    let Some(file) = overrides.file.as_ref() else {
         return;
     };
-    apply_lsp_root_profile_file(&file, root, settings);
+    apply_lsp_root_profile_file(file, root, settings);
 }
 
 fn apply_lsp_root_profile_file(

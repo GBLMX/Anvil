@@ -10,17 +10,26 @@ pub(crate) fn lsp_settings_with_service(
     root: &Path,
     service: Option<&dyn LanguageToolingService>,
 ) -> Option<LspSettings> {
+    let overrides = crate::settings::LspOverrides::load(root);
+    lsp_settings_with_overrides(path, service, &overrides)
+}
+
+fn lsp_settings_with_overrides(
+    path: &Path,
+    service: Option<&dyn LanguageToolingService>,
+    overrides: &crate::settings::LspOverrides,
+) -> Option<LspSettings> {
     if let Some(settings) = service
         .and_then(|service| service.server_for(path))
         .map(LspSettings::from)
     {
         return Some(settings);
     }
-    if let Some(settings) = crate::settings::lsp_profile_with_root(path, root) {
+    if let Some(settings) = crate::settings::lsp_profile_with_overrides(path, overrides) {
         return Some(settings);
     }
     anvil_lsp_client::lsp_settings_with_service(path, None, |language_id, default_args| {
-        crate::settings::lsp_command_override_with_root(language_id, default_args, root)
+        crate::settings::lsp_command_override_with_overrides(language_id, default_args, overrides)
     })
 }
 
@@ -29,8 +38,9 @@ pub(crate) fn lsp_settings_with_root(
     root: &Path,
     service: Option<&dyn LanguageToolingService>,
 ) -> Option<LspSettings> {
-    let mut settings = lsp_settings_with_service(path, root, service)?;
-    crate::settings::apply_lsp_root_profile(root, &mut settings);
+    let overrides = crate::settings::LspOverrides::load(root);
+    let mut settings = lsp_settings_with_overrides(path, service, &overrides)?;
+    crate::settings::apply_lsp_root_profile_with_overrides(root, &overrides, &mut settings);
     Some(settings)
 }
 
