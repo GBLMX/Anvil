@@ -368,37 +368,45 @@ fn apply_setup(
             Command::new(&executable).args(&args).status()?.success()
         };
         if !success {
-            let errors = vec![format!("{}: installation command failed", status.name)];
-            if json_output {
-                print_apply_json(statuses, false, &errors)?;
-            } else {
-                eprintln!("E: {} installation failed", status.name);
-            }
-            return Ok(1);
+            return apply_setup_failure(
+                root,
+                service,
+                json_output,
+                !installed.is_empty(),
+                vec![format!("{}: installation command failed", status.name)],
+            );
         }
         let tool = status.tool.clone().unwrap_or_default();
-        let path = status.tool.as_deref().and_then(resolve_existing);
-        let version = path
-            .as_deref()
-            .and_then(|path| crate::tool_probe::probe_version(&tool, path));
+        let Some(path) = status.tool.as_deref().and_then(resolve_existing) else {
+            return apply_setup_failure(
+                root,
+                service,
+                json_output,
+                !installed.is_empty(),
+                vec![format!(
+                    "{}: installation succeeded but executable was not found",
+                    status.name
+                )],
+            );
+        };
+        let version = crate::tool_probe::probe_version(&tool, &path);
         installed.push(InstalledTool {
             language: status.name,
             tool,
             provider: provider.label(),
             command: provider.command(),
-            path,
+            path: Some(path),
             version,
         });
-    }
-
-    if let Err(error) = record_installed(&installed) {
-        let errors = vec![format!("tool state: {error}")];
-        if json_output {
-            print_apply_json(statuses, true, &errors)?;
-        } else {
-            eprintln!("E: tool state: {error}");
+        if let Err(error) = record_installed(&installed[installed.len() - 1..]) {
+            return apply_setup_failure(
+                root,
+                service,
+                json_output,
+                true,
+                vec![format!("tool state: {error}")],
+            );
         }
-        return Ok(1);
     }
 
     let after = collect(root, service);
@@ -423,6 +431,24 @@ fn apply_setup(
         print_check(&after, found, missing, no_profile);
     }
     Ok(0)
+}
+
+fn apply_setup_failure(
+    root: &Path,
+    service: Option<&dyn LanguageToolingService>,
+    json_output: bool,
+    changed: bool,
+    errors: Vec<String>,
+) -> Result<i32, RunError> {
+    if json_output {
+        let after = collect(root, service);
+        print_apply_json(&after, changed, &errors)?;
+    } else {
+        for error in &errors {
+            eprintln!("E: {error}");
+        }
+    }
+    Ok(1)
 }
 
 fn collect(root: &Path, service: Option<&dyn LanguageToolingService>) -> Vec<LanguageStatus> {
