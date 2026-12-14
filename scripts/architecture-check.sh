@@ -21,7 +21,6 @@ crates/anvil-syntax/src/lib.rs:1
 crates/anvil-task/src/lib.rs:1
 crates/anvil-tui/src/debug_panel.rs:1
 crates/anvil-tui/src/debugger.rs:1
-crates/anvil-tui/src/plugin_document.rs:1
 crates/anvil-tui/src/task_runner.rs:1
 crates/anvil-tui/src/gateway.rs:1
 crates/anvil-tui/src/tests/gateway_multi_root.rs:1
@@ -36,7 +35,6 @@ crates/anvil-session/src/host_session.rs:0
 crates/anvil-session/src/plugin_supervisor.rs:0
 crates/anvil-tui/src/debug_panel.rs:1
 crates/anvil-tui/src/debugger.rs:1
-crates/anvil-tui/src/plugin_document.rs:1
 "
 
 check_files() {

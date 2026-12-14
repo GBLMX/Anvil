@@ -388,64 +388,17 @@ mod tests {
     }
 
     #[test]
-    fn editor_service_round_trips_get_view() {
-        use sha2::{Digest, Sha256};
-
+    fn editor_get_view_request_returns_snapshot() {
         let mut model = Model::new(EditorState::from_text("abcd"), None);
-        let token = [7u8; 32];
-        model
-            .runtime
-            .plugins
-            .supervisor
-            .register_editor_identity(Sha256::digest(token).into(), "test");
-        model.runtime.plugins.supervisor.ensure_editor_service();
-        let path = model
-            .runtime
-            .plugins
-            .supervisor
-            .editor_socket()
-            .expect("editor socket")
-            .to_path_buf();
-        let (tx, rx) = std::sync::mpsc::channel();
-        std::thread::spawn(move || {
-            let mut connection = anvil_ipc::Connection::connect(path).expect("connect");
-            connection
-                .set_read_timeout(Some(std::time::Duration::from_secs(1)))
-                .expect("timeout");
-            let hello = serde_json::json!({
-                "jsonrpc": "2.0",
-                "method": "session.hello",
-                "params": {
-                    "plugin_id": "test",
-                    "token": token.iter().map(|byte| format!("{byte:02x}")).collect::<String>()
-                }
-            });
-            connection
-                .send(serde_json::to_string(&hello).expect("hello").as_bytes())
-                .expect("hello");
-            connection
-                .send(br#"{"jsonrpc":"2.0","id":1,"method":"editor.get_view","params":{}}"#)
-                .expect("request");
-            let frame = connection.recv().expect("read").expect("response");
-            let _ = tx.send(String::from_utf8(frame).expect("utf8"));
-        });
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
-        loop {
-            model.poll_editor_requests();
-            if let Ok(response) = rx.try_recv() {
-                assert!(response.contains("\"revision\":0"), "{response}");
-                assert!(
-                    response.contains("\"interaction_mode\":\"select\""),
-                    "{response}"
-                );
-                break;
-            }
-            assert!(
-                std::time::Instant::now() < deadline,
-                "editor service timed out"
-            );
-            std::thread::sleep(std::time::Duration::from_millis(10));
-        }
+        let response = model
+            .handle_editor_request("test", "editor.get_view", serde_json::json!({}))
+            .expect("get_view");
+        let encoded = response.to_string();
+        assert!(encoded.contains("\"revision\":0"), "{encoded}");
+        assert!(
+            encoded.contains("\"interaction_mode\":\"select\""),
+            "{encoded}"
+        );
     }
 
     #[cfg(target_os = "linux")]

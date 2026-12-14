@@ -468,14 +468,6 @@ impl PluginSupervisor {
         }
     }
 
-    #[cfg(any(test, feature = "test-util"))]
-    pub fn register_editor_identity(&self, token_hash: [u8; 32], plugin_id: &str) {
-        self.editor_identities
-            .lock()
-            .expect("identities")
-            .insert(token_hash, plugin_id.to_owned());
-    }
-
     pub fn ensure_editor_service(&mut self) {
         if self.editor_service.is_none() {
             self.editor_service =
