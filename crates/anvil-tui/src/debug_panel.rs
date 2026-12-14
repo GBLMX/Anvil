@@ -125,6 +125,49 @@ impl DebugPanelState {
             DebugPanelKind::Watch => &mut self.selected_watch,
         }
     }
+
+    pub(crate) fn set_kind(&mut self, kind: DebugPanelKind) -> &'static str {
+        self.kind = kind;
+        kind.name()
+    }
+
+    pub(crate) fn cycle_kind(&mut self) -> &'static str {
+        self.kind = self.kind.next();
+        self.kind.name()
+    }
+
+    pub(crate) fn move_selection(&mut self, delta: isize) -> bool {
+        let len = self.selected_len();
+        if len == 0 {
+            return false;
+        }
+        let selected = self.selected_mut();
+        *selected = if delta < 0 {
+            selected.saturating_sub(delta.unsigned_abs())
+        } else {
+            (*selected + delta.unsigned_abs()).min(len - 1)
+        };
+        true
+    }
+
+    pub(crate) fn add_watch(&mut self, expression: &str) {
+        if !self
+            .watches
+            .iter()
+            .any(|watch| watch.expression == expression)
+        {
+            self.watches.push(DebugWatch {
+                expression: expression.to_owned(),
+                value: "not evaluated".to_owned(),
+            });
+        }
+        self.kind = DebugPanelKind::Watch;
+    }
+
+    pub(crate) fn clear_watches(&mut self) {
+        self.watches.clear();
+        self.selected_watch = 0;
+    }
 }
 
 impl Model {
@@ -159,8 +202,8 @@ impl Model {
             self.file.dirty = true;
             return;
         };
-        panel.kind = kind;
-        self.status.text = format!("debug panel: {}", kind.name());
+        let label = panel.set_kind(kind);
+        self.status.text = format!("debug panel: {label}");
         self.file.dirty = true;
         self.request_debug_refresh();
     }
@@ -169,8 +212,8 @@ impl Model {
         let Some(panel) = self.overlays.debug_panel.as_mut() else {
             return;
         };
-        panel.kind = panel.kind.next();
-        self.status.text = format!("debug panel: {}", panel.kind.name());
+        let label = panel.cycle_kind();
+        self.status.text = format!("debug panel: {label}");
         self.file.dirty = true;
     }
 
@@ -178,17 +221,9 @@ impl Model {
         let Some(panel) = self.overlays.debug_panel.as_mut() else {
             return;
         };
-        let len = panel.selected_len();
-        if len == 0 {
-            return;
+        if panel.move_selection(delta) {
+            self.file.dirty = true;
         }
-        let selected = panel.selected_mut();
-        *selected = if delta < 0 {
-            selected.saturating_sub(delta.unsigned_abs())
-        } else {
-            (*selected + delta.unsigned_abs()).min(len - 1)
-        };
-        self.file.dirty = true;
     }
 
     pub(crate) fn close_debug_panel(&mut self) {
@@ -209,17 +244,7 @@ impl Model {
             self.file.dirty = true;
             return;
         };
-        if !panel
-            .watches
-            .iter()
-            .any(|watch| watch.expression == expression)
-        {
-            panel.watches.push(DebugWatch {
-                expression: expression.to_owned(),
-                value: "not evaluated".to_owned(),
-            });
-        }
-        panel.kind = DebugPanelKind::Watch;
+        panel.add_watch(expression);
         self.status.text = format!("watch: {expression}");
         self.file.dirty = true;
         self.request_debug_refresh();
@@ -229,8 +254,7 @@ impl Model {
         let Some(panel) = self.overlays.debug_panel.as_mut() else {
             return;
         };
-        panel.watches.clear();
-        panel.selected_watch = 0;
+        panel.clear_watches();
         self.status.text = "watches cleared".to_owned();
         self.file.dirty = true;
     }

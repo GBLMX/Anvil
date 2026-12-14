@@ -117,6 +117,53 @@ pub(crate) enum SettingsAction {
 }
 
 impl SettingsOverlayState {
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn open(
+        original: Settings,
+        theme: theme::Choice,
+        user: settings::SettingsPatch,
+        project: settings::SettingsPatch,
+        inherited: Settings,
+        sources: settings::SettingsSources,
+    ) -> Self {
+        Self {
+            selected: 0,
+            query: String::new(),
+            querying: false,
+            filtered: (0..SETTINGS_ROWS).collect(),
+            original,
+            draft: original,
+            theme,
+            opened_theme: theme,
+            theme_touched: false,
+            user,
+            project,
+            inherited,
+            sources,
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn reload(
+        &mut self,
+        original: Settings,
+        theme: theme::Choice,
+        user: settings::SettingsPatch,
+        project: settings::SettingsPatch,
+        inherited: Settings,
+        sources: settings::SettingsSources,
+    ) {
+        self.original = original;
+        self.draft = original;
+        self.theme = theme;
+        self.opened_theme = theme;
+        self.theme_touched = false;
+        self.user = user;
+        self.project = project;
+        self.inherited = inherited;
+        self.sources = sources;
+        self.refilter();
+    }
     fn key(index: usize) -> settings::SettingsKey {
         settings::SETTINGS[index.min(SETTINGS_ROWS - 1)].key
     }
@@ -770,21 +817,14 @@ impl Model {
             return;
         }
         let active_theme = theme::choice();
-        self.overlays.settings_overlay = Some(SettingsOverlayState {
-            selected: 0,
-            query: String::new(),
-            querying: false,
-            filtered: (0..SETTINGS_ROWS).collect(),
-            original: self.config.settings,
-            draft: self.config.settings,
-            theme: active_theme,
-            opened_theme: active_theme,
-            theme_touched: false,
-            user: self.config.user_settings.clone(),
-            project: self.config.project_settings.clone(),
-            inherited: self.config.inherited_settings,
-            sources: self.config.sources.clone(),
-        });
+        self.overlays.settings_overlay = Some(SettingsOverlayState::open(
+            self.config.settings,
+            active_theme,
+            self.config.user_settings.clone(),
+            self.config.project_settings.clone(),
+            self.config.inherited_settings,
+            self.config.sources.clone(),
+        ));
         self.push_overlay(OverlayKind::Settings);
         self.status.text = "settings".to_owned();
         self.file.dirty = true;
@@ -883,16 +923,14 @@ impl Model {
                 self.config.user_settings = overlay.user.clone();
                 self.reload_config();
                 let reload_status = self.status.text.clone();
-                overlay.user = self.config.user_settings.clone();
-                overlay.project = self.config.project_settings.clone();
-                overlay.inherited = self.config.inherited_settings;
-                overlay.sources = self.config.sources.clone();
-                overlay.original = self.config.settings;
-                overlay.draft = self.config.settings;
-                overlay.theme = theme::choice();
-                overlay.opened_theme = overlay.theme;
-                overlay.theme_touched = false;
-                overlay.refilter();
+                overlay.reload(
+                    self.config.settings,
+                    theme::choice(),
+                    self.config.user_settings.clone(),
+                    self.config.project_settings.clone(),
+                    self.config.inherited_settings,
+                    self.config.sources.clone(),
+                );
                 self.overlays.settings_overlay = Some(overlay);
                 self.status.text = format!("settings saved: {}; {reload_status}", path.display());
             }

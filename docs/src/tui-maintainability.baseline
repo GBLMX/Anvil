@@ -1,6 +1,6 @@
 # TUI maintainability budget. Update only when a deliberate slice changes it.
 TUI_FILES=114
-TUI_LOC=66271
+TUI_LOC=66348
 TUI_DEPS=31
 TUI_IMPL_MODEL=70
 TUI_IMPL_MODEL_FILES=65

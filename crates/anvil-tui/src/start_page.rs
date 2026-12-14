@@ -104,19 +104,85 @@ pub(crate) struct StartRecentWorkspace {
     pub(crate) state: StartWorkspaceState,
 }
 
+impl crate::state::StartPageState {
+    pub(crate) fn close(&mut self) -> bool {
+        self.pending_space = false;
+        if self.welcome {
+            self.welcome = false;
+            return true;
+        }
+        false
+    }
+
+    pub(crate) fn open_workspaces(&mut self) {
+        self.welcome = true;
+        self.pending_space = false;
+        self.focus = StartPageFocus::Workspaces;
+    }
+
+    pub(crate) fn focus(&mut self, focus: StartPageFocus) {
+        self.focus = focus;
+    }
+
+    pub(crate) fn focus_next(&mut self) {
+        self.focus = match self.focus {
+            StartPageFocus::Actions => StartPageFocus::Files,
+            StartPageFocus::Files => StartPageFocus::Workspaces,
+            StartPageFocus::Workspaces => StartPageFocus::Actions,
+        };
+    }
+
+    pub(crate) fn focus_previous(&mut self) {
+        self.focus = match self.focus {
+            StartPageFocus::Actions => StartPageFocus::Workspaces,
+            StartPageFocus::Files => StartPageFocus::Actions,
+            StartPageFocus::Workspaces => StartPageFocus::Files,
+        };
+    }
+
+    pub(crate) fn move_selection(&mut self, delta: isize, file_rows: usize, workspace_rows: usize) {
+        match self.focus {
+            StartPageFocus::Actions => {
+                self.action_selected = self
+                    .action_selected
+                    .saturating_add_signed(delta)
+                    .min(START_ACTIONS.len().saturating_sub(1));
+            }
+            StartPageFocus::Files => {
+                self.file_selected = self
+                    .file_selected
+                    .saturating_add_signed(delta)
+                    .min(file_rows.saturating_sub(1));
+            }
+            StartPageFocus::Workspaces => {
+                self.workspace_selected = self
+                    .workspace_selected
+                    .saturating_add_signed(delta)
+                    .min(workspace_rows.saturating_sub(1));
+            }
+        }
+    }
+
+    pub(crate) fn clamp_selection(&mut self, file_rows: usize, workspace_rows: usize) {
+        self.action_selected = self
+            .action_selected
+            .min(START_ACTIONS.len().saturating_sub(1));
+        self.file_selected = self.file_selected.min(file_rows.saturating_sub(1));
+        self.workspace_selected = self
+            .workspace_selected
+            .min(workspace_rows.saturating_sub(1));
+    }
+}
+
 impl Model {
     pub(crate) fn close_start_page(&mut self) {
-        self.start_page.pending_space = false;
-        if self.start_page.welcome {
-            self.start_page.welcome = false;
+        if self.start_page.close() {
             self.file.dirty = true;
         }
     }
 
     pub(crate) fn open_start_page_workspaces(&mut self) {
-        self.start_page.welcome = true;
-        self.start_page.pending_space = false;
-        self.start_page.focus = StartPageFocus::Workspaces;
+        self.start_page.open_workspaces();
         self.clamp_start_selection();
         self.file.dirty = true;
     }
@@ -151,80 +217,44 @@ impl Model {
     }
 
     pub(crate) fn start_focus_actions(&mut self) {
-        self.start_page.focus = StartPageFocus::Actions;
+        self.start_page.focus(StartPageFocus::Actions);
         self.file.dirty = true;
     }
 
     pub(crate) fn start_focus_files(&mut self) {
-        self.start_page.focus = StartPageFocus::Files;
+        self.start_page.focus(StartPageFocus::Files);
         self.file.dirty = true;
     }
 
     pub(crate) fn start_focus_workspaces(&mut self) {
-        self.start_page.focus = StartPageFocus::Workspaces;
+        self.start_page.focus(StartPageFocus::Workspaces);
         self.file.dirty = true;
     }
 
     pub(crate) fn start_focus_next(&mut self) {
-        self.start_page.focus = match self.start_page.focus {
-            StartPageFocus::Actions => StartPageFocus::Files,
-            StartPageFocus::Files => StartPageFocus::Workspaces,
-            StartPageFocus::Workspaces => StartPageFocus::Actions,
-        };
+        self.start_page.focus_next();
         self.clamp_start_selection();
         self.file.dirty = true;
     }
 
     pub(crate) fn start_focus_previous(&mut self) {
-        self.start_page.focus = match self.start_page.focus {
-            StartPageFocus::Actions => StartPageFocus::Workspaces,
-            StartPageFocus::Files => StartPageFocus::Actions,
-            StartPageFocus::Workspaces => StartPageFocus::Files,
-        };
+        self.start_page.focus_previous();
         self.clamp_start_selection();
         self.file.dirty = true;
     }
 
     pub(crate) fn move_start_selection(&mut self, delta: isize) {
-        match self.start_page.focus {
-            StartPageFocus::Actions => {
-                self.start_page.action_selected = self
-                    .start_page
-                    .action_selected
-                    .saturating_add_signed(delta)
-                    .min(START_ACTIONS.len().saturating_sub(1));
-            }
-            StartPageFocus::Files => {
-                self.start_page.file_selected = self
-                    .start_page
-                    .file_selected
-                    .saturating_add_signed(delta)
-                    .min(self.start_file_rows().saturating_sub(1));
-            }
-            StartPageFocus::Workspaces => {
-                self.start_page.workspace_selected = self
-                    .start_page
-                    .workspace_selected
-                    .saturating_add_signed(delta)
-                    .min(self.start_recent_workspaces().len().saturating_sub(1));
-            }
-        }
+        let file_rows = self.start_file_rows();
+        let workspace_rows = self.start_recent_workspaces().len();
+        self.start_page
+            .move_selection(delta, file_rows, workspace_rows);
         self.file.dirty = true;
     }
 
     pub(crate) fn clamp_start_selection(&mut self) {
-        self.start_page.action_selected = self
-            .start_page
-            .action_selected
-            .min(START_ACTIONS.len().saturating_sub(1));
-        self.start_page.file_selected = self
-            .start_page
-            .file_selected
-            .min(self.start_file_rows().saturating_sub(1));
-        self.start_page.workspace_selected = self
-            .start_page
-            .workspace_selected
-            .min(self.start_recent_workspaces().len().saturating_sub(1));
+        let file_rows = self.start_file_rows();
+        let workspace_rows = self.start_recent_workspaces().len();
+        self.start_page.clamp_selection(file_rows, workspace_rows);
     }
 
     pub(crate) fn start_file_rows(&self) -> usize {
