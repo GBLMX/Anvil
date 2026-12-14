@@ -2,12 +2,7 @@
 set -euo pipefail
 
 expected="0.8.0"
-actual="$(python3 - <<'PY'
-import tomllib
-with open('Cargo.toml', 'rb') as file:
-    print(tomllib.load(file)['workspace']['package']['version'])
-PY
-)"
+actual="$(python3 scripts/workspace-version.py)"
 
 if [[ "$actual" != "$expected" ]]; then
   echo "workspace version is $actual; expected release version is $expected" >&2

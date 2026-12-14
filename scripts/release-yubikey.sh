@@ -8,12 +8,7 @@ piv_args=()
 if [[ -n "${ANVIL_PIV_READER:-}" ]]; then
     piv_args=(-r "$ANVIL_PIV_READER")
 fi
-version="$(python3 - "$root/Cargo.toml" <<'PY'
-import sys, tomllib
-with open(sys.argv[1], "rb") as file:
-    print(tomllib.load(file)["workspace"]["package"]["version"])
-PY
-)"
+version="$(python3 "$root/scripts/workspace-version.py")"
 tag="v$version"
 out="$root/dist/anvil-$version"
 verify_only=false

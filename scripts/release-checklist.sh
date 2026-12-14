@@ -3,13 +3,7 @@
 set -euo pipefail
 
 tag="${1:-}"
-version="$(python3 - <<'PY'
-import tomllib
-
-with open("Cargo.toml", "rb") as file:
-    print(tomllib.load(file)["workspace"]["package"]["version"])
-PY
-)"
+version="$(python3 scripts/workspace-version.py)"
 
 scripts/check-frozen-version.sh
 
