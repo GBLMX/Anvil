@@ -1,11 +1,17 @@
 //! Shared executable discovery and version probes for setup/doctor.
 
 use std::{
+    io::{self, Read},
+    os::fd::AsRawFd,
     path::{Path, PathBuf},
-    process::{Command, Stdio},
+    process::{Child, Command, Stdio},
+    time::{Duration, Instant},
 };
 
 use anvil_lsp_client::find_tool_path;
+
+const VERSION_TIMEOUT: Duration = Duration::from_secs(2);
+const VERSION_OUTPUT_LIMIT: usize = 8 * 1024;
 
 pub(super) fn resolve_tool(tool: &str) -> Option<PathBuf> {
     find_tool_path(&[tool])
@@ -23,21 +29,131 @@ fn version_args(tool: &str) -> Option<&'static [&'static str]> {
 }
 
 pub(super) fn probe_version(tool: &str, executable: &Path) -> Option<String> {
+    probe_version_with_timeout(tool, executable, VERSION_TIMEOUT)
+}
+
+fn probe_version_with_timeout(tool: &str, executable: &Path, timeout: Duration) -> Option<String> {
     let args = version_args(tool)?;
-    let output = Command::new(executable)
+    let mut child = Command::new(executable)
         .args(args)
         .stdin(Stdio::null())
-        .output()
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
         .ok()?;
-    if !output.status.success() {
+    let mut stdout = child.stdout.take().expect("piped stdout");
+    let mut stderr = child.stderr.take().expect("piped stderr");
+    if set_nonblocking(&stdout).is_err() || set_nonblocking(&stderr).is_err() {
+        terminate(&mut child);
         return None;
     }
-    let text = if output.stdout.iter().any(|byte| !byte.is_ascii_whitespace()) {
-        String::from_utf8_lossy(&output.stdout)
+    let mut output = Vec::new();
+    let mut error_output = Vec::new();
+    let mut stdout_open = true;
+    let mut stderr_open = true;
+    let deadline = Instant::now() + timeout;
+    let status = loop {
+        drain(&mut stdout, &mut output, &mut stdout_open);
+        drain(&mut stderr, &mut error_output, &mut stderr_open);
+        match child.try_wait() {
+            Ok(Some(status)) => break status,
+            Ok(None) => {}
+            Err(_) => {
+                terminate(&mut child);
+                return None;
+            }
+        }
+        let remaining = deadline.saturating_duration_since(Instant::now());
+        if remaining.is_zero() {
+            terminate(&mut child);
+            return None;
+        }
+        let mut pollfds = Vec::with_capacity(2);
+        if stdout_open {
+            pollfds.push(libc::pollfd {
+                fd: stdout.as_raw_fd(),
+                events: libc::POLLIN,
+                revents: 0,
+            });
+        }
+        if stderr_open {
+            pollfds.push(libc::pollfd {
+                fd: stderr.as_raw_fd(),
+                events: libc::POLLIN,
+                revents: 0,
+            });
+        }
+        if pollfds.is_empty() {
+            std::thread::sleep(Duration::from_millis(10));
+            continue;
+        }
+        let timeout_ms = remaining.as_millis().clamp(1, 50) as libc::c_int;
+        let result = unsafe {
+            libc::poll(
+                pollfds.as_mut_ptr(),
+                pollfds.len() as libc::nfds_t,
+                timeout_ms,
+            )
+        };
+        if result < 0 && io::Error::last_os_error().kind() != io::ErrorKind::Interrupted {
+            terminate(&mut child);
+            return None;
+        }
+    };
+    drain(&mut stdout, &mut output, &mut stdout_open);
+    drain(&mut stderr, &mut error_output, &mut stderr_open);
+    if !status.success() {
+        return None;
+    }
+    let text = if output.iter().any(|byte| !byte.is_ascii_whitespace()) {
+        String::from_utf8_lossy(&output)
     } else {
-        String::from_utf8_lossy(&output.stderr)
+        String::from_utf8_lossy(&error_output)
     };
     parse_version_output(&text)
+}
+
+fn set_nonblocking(stream: &impl AsRawFd) -> io::Result<()> {
+    let fd = stream.as_raw_fd();
+    let flags = unsafe { libc::fcntl(fd, libc::F_GETFL) };
+    if flags < 0 {
+        return Err(io::Error::last_os_error());
+    }
+    if unsafe { libc::fcntl(fd, libc::F_SETFL, flags | libc::O_NONBLOCK) } < 0 {
+        return Err(io::Error::last_os_error());
+    }
+    Ok(())
+}
+
+fn drain(stream: &mut impl Read, output: &mut Vec<u8>, open: &mut bool) {
+    if !*open {
+        return;
+    }
+    let mut buffer = [0u8; 4096];
+    loop {
+        match stream.read(&mut buffer) {
+            Ok(0) => {
+                *open = false;
+                break;
+            }
+            Ok(read) => {
+                if output.len() < VERSION_OUTPUT_LIMIT {
+                    let remaining = VERSION_OUTPUT_LIMIT - output.len();
+                    output.extend_from_slice(&buffer[..read.min(remaining)]);
+                }
+            }
+            Err(error) if error.kind() == io::ErrorKind::WouldBlock => break,
+            Err(_) => {
+                *open = false;
+                break;
+            }
+        }
+    }
+}
+
+fn terminate(child: &mut Child) {
+    let _ = child.kill();
+    let _ = child.wait();
 }
 
 fn parse_version_output(text: &str) -> Option<String> {
@@ -114,5 +230,19 @@ mod tests {
         fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).expect("chmod");
         let version = probe_version("noisy-lsp", &script).expect("version");
         assert_eq!(version.chars().count(), 160);
+    }
+
+    #[test]
+    fn probe_version_times_out_hung_commands() {
+        let directory = tempfile::tempdir().expect("tempdir");
+        let script = directory.path().join("hung-lsp");
+        fs::write(&script, "#!/bin/sh\nexec sleep 5\n").expect("script");
+        fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).expect("chmod");
+        let started = Instant::now();
+        assert_eq!(
+            probe_version_with_timeout("hung-lsp", &script, Duration::from_millis(100)),
+            None
+        );
+        assert!(started.elapsed() < Duration::from_secs(1));
     }
 }
