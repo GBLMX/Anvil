@@ -57,6 +57,7 @@ unicode-segmentation = { workspace = true }
 nix = { workspace = true, features = ["poll", "process", "signal", "term"] }
 
 [dev-dependencies]
+anvil-session = { workspace = true, features = ["test-util"] }
 nix = { workspace = true, features = ["poll", "process", "signal", "term"] }
 tempfile = { workspace = true }
 

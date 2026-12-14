@@ -468,7 +468,7 @@ impl PluginSupervisor {
         }
     }
 
-    #[doc(hidden)]
+    #[cfg(any(test, feature = "test-util"))]
     pub fn register_editor_identity(&self, token_hash: [u8; 32], plugin_id: &str) {
         self.editor_identities
             .lock()

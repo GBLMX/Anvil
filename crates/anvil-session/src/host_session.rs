@@ -286,11 +286,6 @@ impl HostSession {
         })
     }
 
-    #[allow(dead_code)]
-    pub fn id(&self) -> u32 {
-        self.host.id()
-    }
-
     pub fn exec(&self) -> SendOutcome {
         if !self.accepting.load(Ordering::Acquire) {
             return SendOutcome::Closed;
@@ -1008,7 +1003,7 @@ mod tests {
         loop {
             for event in session.poll() {
                 if event == HostEvent::Pong {
-                    let pid = session.id() as i32;
+                    let pid = session.host.id() as i32;
                     unsafe {
                         libc::kill(pid, libc::SIGKILL);
                     }
