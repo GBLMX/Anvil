@@ -1066,28 +1066,31 @@ pub fn settings_check(workspace: &Path, project_trusted: bool) -> SettingsCheck 
                     },
                 })
                 .collect();
-            let tools = crate::language_probes()
-                .iter()
-                .map(|(language, extensions)| {
-                    let extension = extensions.first().copied().unwrap_or("txt");
-                    let probe = Path::new("probe").with_extension(extension);
-                    let settings = crate::resolve_lsp_settings(&probe, workspace);
+            let tools = crate::language_tool_reports(workspace, None)
+                .into_iter()
+                .map(|report| {
+                    let crate::languages::LanguageToolReport {
+                        language,
+                        settings,
+                        path,
+                        explicit_profile,
+                        ..
+                    } = report;
                     let tool = settings.as_ref().map(|settings| settings.tool.clone());
                     let source = settings.as_ref().map(|settings| {
                         if settings.source == anvil_lsp_client::ToolSource::UserCommands
-                            && lsp_profile_with_root(&probe, workspace).is_some()
+                            && explicit_profile
                         {
                             "user-profile".to_owned()
                         } else {
                             settings.source.as_str().to_owned()
                         }
                     });
-                    let path = settings.as_ref().and_then(|settings| {
-                        let path = Path::new(&settings.tool);
-                        (path.is_absolute() && path.is_file()).then(|| path.display().to_string())
-                    });
+                    let path = path
+                        .filter(|path| path.is_absolute())
+                        .map(|path| path.display().to_string());
                     SettingsCheckTool {
-                        language: (*language).to_owned(),
+                        language: language.to_owned(),
                         tool,
                         source,
                         path,

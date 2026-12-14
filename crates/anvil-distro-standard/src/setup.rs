@@ -456,15 +456,15 @@ fn apply_setup_failure(
 }
 
 fn collect(root: &Path, service: Option<&dyn LanguageToolingService>) -> Vec<LanguageStatus> {
-    anvil_tui::language_probes()
-        .iter()
-        .map(|(name, extensions)| {
-            let extension = extensions.first().copied().unwrap_or("txt");
-            let probe = Path::new("probe").with_extension(extension);
-            let settings = anvil_tui::resolve_lsp_settings_with_service(&probe, root, service);
+    anvil_tui::language_tool_reports(root, service)
+        .into_iter()
+        .map(|report| {
+            let name = report.language;
+            let settings = report.settings;
+            let path = report.path;
+            let spec = report.spec;
             match settings {
                 Some(settings) => {
-                    let path = crate::tool_probe::resolve_tool(&settings.tool);
                     let provider = provider_for(&settings.tool, &settings.label);
                     LanguageStatus {
                         name,
@@ -473,11 +473,10 @@ fn collect(root: &Path, service: Option<&dyn LanguageToolingService>) -> Vec<Lan
                         path,
                         provider: Some(provider),
                         source: Some(settings.source.as_str()),
-                        spec: anvil_module::tool::lsp_tool_for_extension(extension),
+                        spec,
                     }
                 }
                 None => {
-                    let spec = anvil_module::tool::lsp_tool_for_extension(extension);
                     let tool = spec.map(|spec| spec.tool.to_owned());
                     let label = spec.map(|spec| spec.name.to_owned());
                     let provider = tool

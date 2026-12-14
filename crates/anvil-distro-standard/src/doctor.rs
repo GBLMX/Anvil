@@ -648,16 +648,17 @@ fn check_landlock(sandbox: &SandboxReport) -> DoctorCheck {
     )
 }
 
-const LSP_TOOLS: &[&str] = &[
-    "rust-analyzer",
-    "gopls",
-    "pyright-langserver",
-    "basedpyright-langserver",
-    "pylsp",
-    "typescript-language-server",
-    "vtsls",
-    "clangd",
-];
+fn core_lsp_candidates() -> Vec<&'static str> {
+    let mut tools = Vec::new();
+    for profile in anvil_module::tool::CORE_LSP_PROFILES {
+        for candidate in profile.candidates {
+            if !tools.contains(candidate) {
+                tools.push(*candidate);
+            }
+        }
+    }
+    tools
+}
 
 const CORE_LSP_GROUPS: usize = 5;
 
@@ -713,9 +714,10 @@ fn check_lsp() -> DoctorCheck {
             "put language servers on PATH",
         );
     };
+    let tools = core_lsp_candidates();
     let mut found = Vec::new();
     for directory in env::split_paths(&path) {
-        for tool in LSP_TOOLS {
+        for tool in &tools {
             let candidate = directory.join(tool);
             if candidate.is_file() && is_executable(&candidate) && !found.contains(tool) {
                 found.push(*tool);
@@ -728,12 +730,12 @@ fn check_lsp() -> DoctorCheck {
             DoctorLevel::Warn,
             format!(
                 "no supported language server found on PATH ({} candidates)",
-                LSP_TOOLS.len()
+                tools.len()
             ),
             "install the language servers you use, for example rust-analyzer or gopls",
         )
     } else {
-        let missing = LSP_TOOLS.len().saturating_sub(found.len());
+        let missing = tools.len().saturating_sub(found.len());
         check(
             "lsp",
             DoctorLevel::Ok,

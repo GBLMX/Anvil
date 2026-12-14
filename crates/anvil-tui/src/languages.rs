@@ -23,6 +23,44 @@ pub fn resolve_lsp_settings_with_service(
     lsp_ui::lsp_settings_with_root(path, root, service)
 }
 
+/// One resolved language-tool report shared by setup, doctor, readiness, and settings.
+#[derive(Clone, Debug)]
+pub struct LanguageToolReport {
+    pub language: &'static str,
+    pub extensions: &'static [&'static str],
+    pub settings: Option<anvil_lsp_client::LspSettings>,
+    pub path: Option<std::path::PathBuf>,
+    pub explicit_profile: bool,
+    pub spec: Option<&'static anvil_module::tool::ToolSpec>,
+}
+
+/// Build the shared per-language tool report once for a workspace.
+pub fn language_tool_reports(
+    workspace: &Path,
+    service: Option<&dyn anvil_module::language::LanguageToolingService>,
+) -> Vec<LanguageToolReport> {
+    anvil_module::tool::lsp_tools()
+        .map(|tool| {
+            let extension = tool.extensions.first().copied().unwrap_or("txt");
+            let probe = probe_path(extension);
+            let settings = lsp_ui::lsp_settings_with_root(&probe, workspace, service);
+            let path = settings
+                .as_ref()
+                .and_then(|settings| anvil_lsp_client::find_tool_path(&[settings.tool.as_str()]));
+            let explicit_profile =
+                crate::settings::lsp_profile_with_root(&probe, workspace).is_some();
+            LanguageToolReport {
+                language: tool.name,
+                extensions: tool.extensions,
+                settings,
+                path,
+                explicit_profile,
+                spec: Some(tool),
+            }
+        })
+        .collect()
+}
+
 impl Model {
     pub(crate) fn show_languages(&mut self) {
         let text = self.language_readiness_text();
@@ -39,9 +77,12 @@ impl Model {
             "uses language-pack-lua. Rebuild to change the included packs.".to_owned(),
             String::new(),
         ];
-        for tool in anvil_module::tool::lsp_tools() {
-            let name = tool.name;
-            let extensions = tool.extensions;
+        for report in language_tool_reports(
+            &self.workspace.path,
+            self.workspace.language_tooling_service.as_deref(),
+        ) {
+            let name = report.language;
+            let extensions = report.extensions;
             lines.push(name.to_owned());
             lines.push(format!("  extensions: {}", extensions.join(", ")));
             let syntax = extensions
@@ -51,14 +92,14 @@ impl Model {
                 "  syntax: {}",
                 if syntax { "yes" } else { "missing" }
             ));
-            let lsp = self.lsp_profile(extensions);
+            let lsp = report.settings.as_ref();
             if let Some(settings) = &lsp {
                 let roots = if settings.root_markers.is_empty() {
                     "none".to_owned()
                 } else {
                     settings.root_markers.join(", ")
                 };
-                let available = if tool_on_path(&settings.tool) {
+                let available = if report.path.is_some() {
                     "found"
                 } else {
                     "not found on PATH"
@@ -110,26 +151,11 @@ impl Model {
         );
         lines.join("\n")
     }
-
-    fn lsp_profile(&self, extensions: &[&str]) -> Option<anvil_lsp_client::LspSettings> {
-        extensions.iter().find_map(|extension| {
-            crate::lsp_ui::lsp_settings_with_root(
-                &probe_path(extension),
-                &self.workspace.path,
-                self.workspace.language_tooling_service.as_deref(),
-            )
-        })
-    }
 }
 
 fn probe_path(extension: &str) -> PathBuf {
     PathBuf::from(format!("probe.{extension}"))
 }
-
-fn tool_on_path(tool: &str) -> bool {
-    anvil_lsp_client::find_tool_path(&[tool]).is_some()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

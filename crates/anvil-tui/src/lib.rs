@@ -102,7 +102,10 @@ use readonly::HELP_TEXT;
 use readonly::ReadOnlyState;
 mod settings;
 pub(crate) use anvil_tui_theme::theme;
-pub use languages::{language_probes, resolve_lsp_settings, resolve_lsp_settings_with_service};
+pub use languages::{
+    LanguageToolReport, language_probes, language_tool_reports, resolve_lsp_settings,
+    resolve_lsp_settings_with_service,
+};
 use settings::Settings;
 pub use settings::{
     ExplicitLspProfile, explicit_lsp_extensions, explicit_lsp_profiles, languages_schema,
