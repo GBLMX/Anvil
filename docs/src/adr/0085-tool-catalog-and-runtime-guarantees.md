@@ -3,7 +3,7 @@
 - Status: Accepted; implemented 2026-12-14: read-only catalog,
   setup/doctor/:languages reporting, doctor environment row, visual profiles,
   state schema `2`, required-tool probes, and bounded version probes landed.
-- Version: 1.4.0
+- Version: 1.5.0
 - Date: 2026-12-08
 - Owner: @GBLMX
 - Review after: 2027-06-06
@@ -241,7 +241,9 @@ would trade predictable behavior for unverified performance.
     provider, and required/optional flag;
   - `setup`, `doctor`, `:languages`, and docs report the same source/path for a
     fixture;
-  - missing optional tools are warnings; missing required tools are errors.
+  - missing required tools are doctor errors; optional missing tools remain
+    per-language setup/readiness status and do not make the global doctor
+    catalog check fail.
 - Trust tests:
   - a DAP/formatter provider with a relative or PATH-dependent executable is
     rejected;

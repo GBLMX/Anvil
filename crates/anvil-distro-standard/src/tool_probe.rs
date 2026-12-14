@@ -52,6 +52,9 @@ pub(super) fn probe_version(tool: &str, executable: &Path) -> Option<String> {
         }
     }
     let output = child.wait_with_output().ok()?;
+    if !output.status.success() {
+        return None;
+    }
     let text = if output.stdout.iter().any(|byte| !byte.is_ascii_whitespace()) {
         String::from_utf8_lossy(&output.stdout)
     } else {
@@ -99,5 +102,14 @@ mod tests {
             Some("stderr-lsp 1.0".to_owned())
         );
         assert_eq!(probe_version("gofmt", &script), None);
+
+        let failing = directory.path().join("failing-lsp");
+        fs::write(
+            &failing,
+            "#!/bin/sh\necho 'usage: unsupported --version' >&2\nexit 1\n",
+        )
+        .expect("script");
+        fs::set_permissions(&failing, fs::Permissions::from_mode(0o755)).expect("chmod");
+        assert_eq!(probe_version("failing-lsp", &failing), None);
     }
 }
