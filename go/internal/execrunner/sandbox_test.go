@@ -229,6 +229,17 @@ func TestCgroupTaskLimitWrites(t *testing.T) {
 	}
 }
 
+func TestTaskCountFromEnv(t *testing.T) {
+	t.Setenv("ANVIL_USER_TASK_COUNT", "42")
+	if count, ok := taskCountFromEnv(); !ok || count != 42 {
+		t.Fatalf("taskCountFromEnv() = %d, %v", count, ok)
+	}
+	t.Setenv("ANVIL_USER_TASK_COUNT", "not-a-number")
+	if _, ok := taskCountFromEnv(); ok {
+		t.Fatal("invalid task count should fall back to /proc")
+	}
+}
+
 func TestCleanupStaleCgroupsDefaultRemoverDoesNotRecurse(t *testing.T) {
 	root := t.TempDir()
 	stale := filepath.Join(root, "stale")

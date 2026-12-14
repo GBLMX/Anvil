@@ -301,10 +301,30 @@ func relaxNproc() error {
 	return nil
 }
 
+func UserTaskCount() (uint64, error) {
+	return countUserTasks()
+}
+
+func taskCountFromEnv() (uint64, bool) {
+	raw, ok := os.LookupEnv("ANVIL_USER_TASK_COUNT")
+	if !ok || raw == "" {
+		return 0, false
+	}
+	value, err := strconv.ParseUint(raw, 10, 64)
+	if err != nil || value == 0 {
+		return 0, false
+	}
+	return value, true
+}
+
 func limitNproc(headroom uint64) error {
-	tasks, err := countUserTasks()
-	if err != nil {
-		return err
+	tasks, cached := taskCountFromEnv()
+	if !cached {
+		var err error
+		tasks, err = countUserTasks()
+		if err != nil {
+			return err
+		}
 	}
 	limit := tasks + headroom
 	var current unix.Rlimit
