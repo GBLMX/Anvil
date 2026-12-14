@@ -130,6 +130,18 @@ def normal_dependencies(name):
     }
 
 
+def normal_reachable(name):
+    reachable = set()
+    pending = list(normal_dependencies(name))
+    while pending:
+        dependency = pending.pop()
+        if dependency in reachable:
+            continue
+        reachable.add(dependency)
+        pending.extend(normal_dependencies(dependency))
+    return reachable
+
+
 violations = []
 
 
@@ -143,10 +155,13 @@ for crate in sorted(base_crates):
         violations.append(("R1 L0", crate, dependency))
 
 for crate in sorted(packages):
-    if "anvil-tui" in normal_dependencies(crate) and not crate.startswith(
-        "anvil-distro-"
-    ):
+    if crate.startswith("anvil-distro-"):
+        continue
+    direct = normal_dependencies(crate)
+    if "anvil-tui" in direct:
         violations.append(("R2 TUI reverse", crate, "anvil-tui"))
+    elif "anvil-tui" in normal_reachable(crate):
+        violations.append(("R2 TUI reverse", crate, "anvil-tui (transitive)"))
 
 module_crates = {
     name for name in packages if name.startswith("anvil-mod-")

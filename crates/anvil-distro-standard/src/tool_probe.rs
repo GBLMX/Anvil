@@ -1,37 +1,14 @@
-//! Shared executable discovery and bounded version probes for setup/doctor.
+//! Shared executable discovery and version probes for setup/doctor.
 
 use std::{
-    io::Read,
     path::{Path, PathBuf},
     process::{Command, Stdio},
-    thread,
-    time::{Duration, Instant},
 };
 
 use anvil_lsp_client::find_tool_path;
 
-const VERSION_TIMEOUT: Duration = Duration::from_secs(2);
-const VERSION_OUTPUT_LIMIT: usize = 8 * 1024;
-
 pub(super) fn resolve_tool(tool: &str) -> Option<PathBuf> {
     find_tool_path(&[tool])
-}
-fn read_bounded<R: Read>(mut reader: R) -> Vec<u8> {
-    let mut output = Vec::new();
-    let mut buffer = [0u8; 4096];
-    loop {
-        match reader.read(&mut buffer) {
-            Ok(0) => break,
-            Ok(read) => {
-                if output.len() < VERSION_OUTPUT_LIMIT {
-                    let remaining = VERSION_OUTPUT_LIMIT - output.len();
-                    output.extend_from_slice(&buffer[..read.min(remaining)]);
-                }
-            }
-            Err(_) => break,
-        }
-    }
-    output
 }
 
 fn version_args(tool: &str) -> Option<&'static [&'static str]> {
@@ -47,38 +24,18 @@ fn version_args(tool: &str) -> Option<&'static [&'static str]> {
 
 pub(super) fn probe_version(tool: &str, executable: &Path) -> Option<String> {
     let args = version_args(tool)?;
-    let mut child = Command::new(executable)
+    let output = Command::new(executable)
         .args(args)
         .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
+        .output()
         .ok()?;
-    let stdout = child.stdout.take().expect("piped stdout");
-    let stderr = child.stderr.take().expect("piped stderr");
-    let stdout_reader = thread::spawn(move || read_bounded(stdout));
-    let stderr_reader = thread::spawn(move || read_bounded(stderr));
-    let deadline = Instant::now() + VERSION_TIMEOUT;
-    let status = loop {
-        match child.try_wait() {
-            Ok(Some(status)) => break Some(status),
-            Ok(None) if Instant::now() < deadline => thread::sleep(Duration::from_millis(20)),
-            _ => {
-                let _ = child.kill();
-                let _ = child.wait();
-                break None;
-            }
-        }
-    };
-    let stdout = stdout_reader.join().unwrap_or_default();
-    let stderr = stderr_reader.join().unwrap_or_default();
-    if !status?.success() {
+    if !output.status.success() {
         return None;
     }
-    let text = if stdout.iter().any(|byte| !byte.is_ascii_whitespace()) {
-        String::from_utf8_lossy(&stdout)
+    let text = if output.stdout.iter().any(|byte| !byte.is_ascii_whitespace()) {
+        String::from_utf8_lossy(&output.stdout)
     } else {
-        String::from_utf8_lossy(&stderr)
+        String::from_utf8_lossy(&output.stderr)
     };
     parse_version_output(&text)
 }
