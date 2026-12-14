@@ -26,8 +26,8 @@ hardware-backed checksum signature and GitHub build provenance.
 - The 0.9.x editor and tooling cycle runs through 2027-02-02; see
   [the 0.9.x plan](plans/active/0.9.x-plan.md).
 - The latest hardening pass closed the open editor, plugin-host, gateway,
-  TUI, theme, and icon issues; the workspace gates pass with 1,400 Rust tests
-  and 16 explicit ignored/manual tests.
+  TUI, theme, and icon issues; the workspace gates pass and explicit
+  ignored/manual tests remain tracked.
 - The full release layout installs and passes `anvil doctor --profile
   installed`; the 0.8.0 exit gates are closed.
 - Architecture modernization is active: page/domain state ownership comes
@@ -38,9 +38,10 @@ hardware-backed checksum signature and GitHub build provenance.
 
 P0/P1 items are complete. The 0.8.0 signing and publish gates are closed: the
 local two-key ceremony and the CI-input handoff/verified publish completed on
-2026-12-08, and the release is published. Accepted slices that are still
-unimplemented (ADR-0082–ADR-0085) and the deferred ADR-0078 are tracked in the
-[ADR index](adr/index.md) and do not redefine the candidate gates.
+2026-12-08, and the release is published. ADR-0082, ADR-0083, and ADR-0085 are
+implemented; ADR-0084 polish batches and ADR-0074 page/domain extraction remain
+active in the 0.9.x cycle. Deferred ADR-0078 remains tracked in the
+[ADR index](adr/index.md).
 
 Persistent undo is deferred by
 [ADR-0026](adr/0026-persistent-undo-decision.md); revisiting it requires

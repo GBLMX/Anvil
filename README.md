@@ -14,10 +14,9 @@ remain untrusted and sandboxed.
   <img src="docs/src/assets/anvil-demo.gif" alt="Anvil terminal editor demo: fuzzy open, edit, save, search, tree, and Git gutter" width="900">
 </p>
 
-Status: **`0.8.0` is the workspace release candidate; public tagging remains
-gated on production signing and provenance**. See the
-[release process](docs/src/RELEASE.md) and the
-[0.7.x module plan](docs/src/history/plans/0.7.x-plan.md).
+Status: **`0.8.0` is released; the `0.9.x` editor and tooling cycle is
+active**. See the [release process](docs/src/RELEASE.md) and the
+[0.9.x plan](docs/src/plans/active/0.9.x-plan.md).
 Development uses Rust from `rust-toolchain.toml` and Go **1.27.5 or newer**;
 CI installs the exact Go version from the root `go.mod`. The ratatui editor now
 includes insert

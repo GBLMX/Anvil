@@ -584,12 +584,12 @@ flowchart LR
 | `0.4.x` plugin lifecycle, I/O, session/protocol | landed |
 | `0.5.x` modal editing and TUI interaction | landed |
 | `0.6.0` internal polish | complete |
-| `0.8.0` release candidate | prepared; ADR-0077 API break; production signing/provenance external |
+| `0.8.0` release | released 2026-12-08; ADR-0077 API break; 0.9.x cycle active |
 | `0.6.1` package store and installed state | landed |
 | `0.7.1`–`0.7.4` official modules | landed |
 | Native workspace watch + live status | landed |
 | Marketplace, signed-index UI, install/update consent | deferred |
-| Release signing/provenance with production keys | external gate |
+| Release signing/provenance with production keys | completed for `v0.8.0` |
 | Reference-machine performance baseline | recorded; rerun at boundaries |
 | Release cadence, freeze policy, synchronization rails | ADR-0080; slices 1-5 landed |
 

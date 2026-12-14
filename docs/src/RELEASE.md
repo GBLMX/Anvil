@@ -3,27 +3,28 @@
 Anvil is pre-alpha. This document describes the release procedure for the
 current `0.x` line; it is not a compatibility guarantee.
 
-## Release candidate
+## Current cycle
 
-`0.8.0` is the current internal release candidate. Do not create a public
-release tag until production plugin/checksum signing and GitHub provenance are
-authorized. Internal candidates use the CI checksum key under
+`0.8.0` was publicly released on 2026-12-08. The workspace version remains
+`0.8.0` during the active `0.9.x` cycle; create `v0.9.0` only after the
+[0.9.x plan](plans/active/0.9.x-plan.md) and release checklist gates pass.
+Production plugin/checksum signing and GitHub provenance remain required
+gates for any public tag; internal candidates use the CI checksum key under
 [ADR-0060](adr/0060-release-checksum-signing-authority.md).
 `scripts/check-frozen-version.sh` keeps the workspace version pinned to the
-chosen candidate version; change it only with the release version.
+chosen release version; change it only with the release version.
 
 The `0.7.0` gate matrix and signed dry-run evidence remain in
 [docs/src/history/releases/release-dry-run-2026-11-22.md](history/releases/release-dry-run-2026-11-22.md).
 The `0.8.0` line carries the ADR-0077 kernel API break.
 
-The `0.8.0` candidate is not publicly publishable until all of these current
-gates hold:
+A new public release requires all of these current gates to hold:
 
 - production plugin/checksum signing custody is authorized;
 - GitHub build provenance is verified for the release inputs;
 - `scripts/check-frozen-version.sh` passes for the workspace version;
-- the `0.8.0` section in `CHANGELOG.md` records this candidate; new work goes
-  under `[Unreleased]`;
+- the planned release section in `CHANGELOG.md` records the candidate; new work
+  goes under `[Unreleased]`;
 - the plugin API, gateway protocol, plugin index schema, and settings schema
   remain internal contracts;
 - the release gates and checklist in this document pass for the candidate.
