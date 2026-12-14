@@ -402,48 +402,16 @@ func (s *Server) writeFileBinary(req request, state *connectionState, data []byt
 	if s.root == nil {
 		return nil, &rpcError{Code: -32008, Message: "file service unavailable"}
 	}
-	state.writesMu.Lock()
-	defer state.writesMu.Unlock()
-	pending := state.writes[path]
-	if pending == nil {
-		if params.Offset != 0 {
-			return nil, &rpcError{Code: -32009, Message: "write offset conflict"}
-		}
-		target, err := s.root.CreateWrite(path)
-		if err != nil {
-			code := -32008
-			if errors.Is(err, fsroot.ErrInvalidPath) {
-				code = -32002
-			} else if errors.Is(err, os.ErrNotExist) {
-				code = -32007
-			}
-			return nil, &rpcError{Code: code, Message: "write unavailable"}
-		}
-		pending = &pendingWrite{target: target}
-		state.writes[path] = pending
-	}
-	if params.Offset != pending.offset {
-		return nil, &rpcError{Code: -32009, Message: "write offset conflict"}
-	}
-	if _, err := pending.target.Write(data); err != nil {
-		pending.target.Abort()
-		delete(state.writes, path)
-		return nil, &rpcError{Code: -32008, Message: "write unavailable"}
-	}
-	pending.offset += int64(len(data))
-	if *params.EOF {
-		if err := pending.target.Commit(); err != nil {
-			delete(state.writes, path)
-			return nil, &rpcError{Code: -32008, Message: "write unavailable"}
-		}
-		delete(state.writes, path)
+	nextOffset, rpcErr := s.appendWrite(state, path, params.Offset, *params.EOF, data)
+	if rpcErr != nil {
+		return nil, rpcErr
 	}
 	payload := make([]byte, 17)
 	if *params.EOF {
 		payload[0] = 1
 	}
 	binary.BigEndian.PutUint64(payload[1:9], params.Seq)
-	binary.BigEndian.PutUint64(payload[9:17], uint64(pending.offset))
+	binary.BigEndian.PutUint64(payload[9:17], uint64(nextOffset))
 	return binaryWriteResult{payload: payload}, nil
 }
 
@@ -472,13 +440,20 @@ func (s *Server) writeFile(req request, state *connectionState) (any, *rpcError)
 	if s.root == nil {
 		return nil, &rpcError{Code: -32008, Message: "file service unavailable"}
 	}
+	nextOffset, rpcErr := s.appendWrite(state, path, params.Offset, *params.EOF, data)
+	if rpcErr != nil {
+		return nil, rpcErr
+	}
+	return writeFileResult{NextOffset: nextOffset}, nil
+}
 
+func (s *Server) appendWrite(state *connectionState, path string, offset int64, eof bool, data []byte) (int64, *rpcError) {
 	state.writesMu.Lock()
 	defer state.writesMu.Unlock()
 	pending := state.writes[path]
 	if pending == nil {
-		if params.Offset != 0 {
-			return nil, &rpcError{Code: -32009, Message: "write offset conflict"}
+		if offset != 0 {
+			return 0, &rpcError{Code: -32009, Message: "write offset conflict"}
 		}
 		target, err := s.root.CreateWrite(path)
 		if err != nil {
@@ -488,26 +463,26 @@ func (s *Server) writeFile(req request, state *connectionState) (any, *rpcError)
 			} else if errors.Is(err, os.ErrNotExist) {
 				code = -32007
 			}
-			return nil, &rpcError{Code: code, Message: "write unavailable"}
+			return 0, &rpcError{Code: code, Message: "write unavailable"}
 		}
 		pending = &pendingWrite{target: target}
 		state.writes[path] = pending
 	}
-	if params.Offset != pending.offset {
-		return nil, &rpcError{Code: -32009, Message: "write offset conflict"}
+	if offset != pending.offset {
+		return 0, &rpcError{Code: -32009, Message: "write offset conflict"}
 	}
 	if _, err := pending.target.Write(data); err != nil {
 		pending.target.Abort()
 		delete(state.writes, path)
-		return nil, &rpcError{Code: -32008, Message: "write unavailable"}
+		return 0, &rpcError{Code: -32008, Message: "write unavailable"}
 	}
 	pending.offset += int64(len(data))
-	if *params.EOF {
+	if eof {
 		if err := pending.target.Commit(); err != nil {
 			delete(state.writes, path)
-			return nil, &rpcError{Code: -32008, Message: "write unavailable"}
+			return 0, &rpcError{Code: -32008, Message: "write unavailable"}
 		}
 		delete(state.writes, path)
 	}
-	return writeFileResult{NextOffset: pending.offset}, nil
+	return pending.offset, nil
 }
