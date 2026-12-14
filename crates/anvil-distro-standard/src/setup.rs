@@ -748,10 +748,12 @@ fn provider_for(tool: &str, label: &str) -> Provider {
         Provider::Rustup(&["rust-analyzer", "rust-src"])
     } else if name.contains("gopls") || label.contains("gopls") {
         Provider::Go("golang.org/x/tools/gopls@v0.23.0")
-    } else if name.contains("typescript-language-server") || label.contains("typescript") {
-        Provider::Npm("typescript-language-server@5.1.3 typescript")
     } else if name.contains("vtsls") {
         Provider::Npm("@vtsls/language-server")
+    } else if name.contains("typescript-language-server") || label.contains("typescript") {
+        Provider::Npm("typescript-language-server@5.1.3 typescript")
+    } else if name.contains("basedpyright") || label.contains("basedpyright") {
+        Provider::Npm("basedpyright")
     } else if name.contains("pyright") || label.contains("pyright") {
         Provider::Npm("pyright")
     } else if name.contains("pylsp") || label.contains("pylsp") {
@@ -809,6 +811,14 @@ mod tests {
         assert_eq!(
             provider_for("typescript-language-server", "typescript language server").label(),
             "npm"
+        );
+        assert_eq!(
+            provider_for("/opt/vtsls", "typescript language server").command(),
+            "npm install -g @vtsls/language-server"
+        );
+        assert_eq!(
+            provider_for("/opt/basedpyright-langserver", "basedpyright").command(),
+            "npm install -g basedpyright"
         );
         assert_eq!(
             provider_for("unknown-server", "custom server").label(),
