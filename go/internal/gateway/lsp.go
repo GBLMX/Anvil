@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"log"
 	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 
@@ -99,13 +98,8 @@ func (s *Server) lspStart(ctx context.Context, req request, state *connectionSta
 		if path == "" {
 			path = "/usr/bin:/bin"
 		}
-		env := []string{
-			"HOME=" + home,
-			"RUSTUP_HOME=" + filepath.Join(home, ".rustup"),
-			"CARGO_HOME=" + filepath.Join(home, ".cargo"),
-			"PATH=" + path,
-			"RUSTC_WRAPPER=",
-		}
+		env := rustCoreEnv(home)
+		env = append(env, "PATH="+path)
 		env = append(env, userEnv...)
 		manager, err := lsp.Start(ctx, lsp.Config{
 			Command: params.Tool,
@@ -132,34 +126,9 @@ func (s *Server) lspStart(ctx context.Context, req request, state *connectionSta
 		return nil, &rpcError{Code: -32002, Message: "policy denied"}
 	}
 	home, _ := os.UserHomeDir()
-	var runtimePaths []string
-	var execPaths []string
-	var extraEnv []string
-	extraEnv = append(extraEnv, userEnv...)
-	if home != "" {
-		runtimePaths = append(runtimePaths, filepath.Join(home, ".rustup"), filepath.Join(home, ".cargo"))
-		for _, pattern := range []string{
-			filepath.Join(home, ".rustup", "toolchains", "*", "bin", "rustc"),
-			filepath.Join(home, ".rustup", "toolchains", "*", "bin", "cargo"),
-			filepath.Join(home, ".rustup", "toolchains", "*", "bin", "rustdoc"),
-			filepath.Join(home, ".rustup", "toolchains", "*", "libexec", "rust-analyzer-proc-macro-srv"),
-		} {
-			matches, _ := filepath.Glob(pattern)
-			execPaths = append(execPaths, matches...)
-		}
-		tmp := filepath.Join(s.cfg.Workspace, ".anvil-tmp")
-		_ = os.MkdirAll(tmp, 0o700)
-		extraEnv = append(extraEnv,
-			"HOME="+home,
-			"RUSTUP_HOME="+filepath.Join(home, ".rustup"),
-			"CARGO_HOME="+filepath.Join(home, ".cargo"),
-			"TMPDIR="+tmp,
-			"PATH="+filepath.Join(home, ".cargo", "bin")+":/usr/bin:/bin",
-			"RUSTC_WRAPPER=",
-			"GIT_CONFIG_GLOBAL=/dev/null",
-			"GIT_CONFIG_SYSTEM=/dev/null",
-		)
-	}
+	runtimePaths, execPaths, rustEnv := rustSandboxEnv(home, s.cfg.Workspace)
+	extraEnv := append([]string{}, userEnv...)
+	extraEnv = append(extraEnv, rustEnv...)
 	args := []string{
 		"-workspace", s.cfg.Workspace,
 		"-tool", params.Tool,

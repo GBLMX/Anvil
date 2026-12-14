@@ -168,28 +168,9 @@ func (s *Server) exec(parent context.Context, req request, state *connectionStat
 	var runtimePaths []string
 	var execPaths []string
 	var extraEnv []string
+	runtimePaths, execPaths, extraEnv = rustSandboxEnv(home, s.cfg.Workspace)
 	if home != "" {
-		runtimePaths = append(runtimePaths, filepath.Join(home, ".rustup"), filepath.Join(home, ".cargo"))
-		for _, pattern := range []string{
-			filepath.Join(home, ".rustup", "toolchains", "*", "bin", "rustc"),
-			filepath.Join(home, ".rustup", "toolchains", "*", "bin", "cargo"),
-			filepath.Join(home, ".rustup", "toolchains", "*", "bin", "rustdoc"),
-			filepath.Join(home, ".rustup", "toolchains", "*", "libexec", "rust-analyzer-proc-macro-srv"),
-		} {
-			matches, _ := filepath.Glob(pattern)
-			execPaths = append(execPaths, matches...)
-		}
-		tmp := filepath.Join(s.cfg.Workspace, ".anvil-tmp")
-		_ = os.MkdirAll(tmp, 0o700)
 		extraEnv = append(extraEnv,
-			"HOME="+home,
-			"RUSTUP_HOME="+filepath.Join(home, ".rustup"),
-			"CARGO_HOME="+filepath.Join(home, ".cargo"),
-			"TMPDIR="+tmp,
-			"PATH="+filepath.Join(home, ".cargo", "bin")+":/usr/bin:/bin",
-			"RUSTC_WRAPPER=",
-			"GIT_CONFIG_GLOBAL=/dev/null",
-			"GIT_CONFIG_SYSTEM=/dev/null",
 			"GIT_DIR="+filepath.Join(s.cfg.Workspace, ".git"),
 			"GIT_WORK_TREE="+s.cfg.Workspace,
 		)
@@ -228,4 +209,42 @@ func (s *Server) exec(parent context.Context, req request, state *connectionStat
 		TimedOut:        result.TimedOut,
 		OutputTruncated: result.OutputTruncated,
 	}, nil
+}
+
+func rustCoreEnv(home string) []string {
+	return []string{
+		"HOME=" + home,
+		"RUSTUP_HOME=" + filepath.Join(home, ".rustup"),
+		"CARGO_HOME=" + filepath.Join(home, ".cargo"),
+		"RUSTC_WRAPPER=",
+	}
+}
+
+func rustSandboxEnv(home, workspace string) (runtimePaths, execPaths, extraEnv []string) {
+	if home == "" {
+		return nil, nil, nil
+	}
+	runtimePaths = append(runtimePaths, filepath.Join(home, ".rustup"), filepath.Join(home, ".cargo"))
+	for _, pattern := range []string{
+		filepath.Join(home, ".rustup", "toolchains", "*", "bin", "rustc"),
+		filepath.Join(home, ".rustup", "toolchains", "*", "bin", "cargo"),
+		filepath.Join(home, ".rustup", "toolchains", "*", "bin", "rustdoc"),
+		filepath.Join(home, ".rustup", "toolchains", "*", "libexec", "rust-analyzer-proc-macro-srv"),
+	} {
+		matches, _ := filepath.Glob(pattern)
+		execPaths = append(execPaths, matches...)
+	}
+	tmp := filepath.Join(workspace, ".anvil-tmp")
+	_ = os.MkdirAll(tmp, 0o700)
+	extraEnv = append(extraEnv,
+		"HOME="+home,
+		"RUSTUP_HOME="+filepath.Join(home, ".rustup"),
+		"CARGO_HOME="+filepath.Join(home, ".cargo"),
+		"TMPDIR="+tmp,
+		"PATH="+filepath.Join(home, ".cargo", "bin")+":/usr/bin:/bin",
+		"RUSTC_WRAPPER=",
+		"GIT_CONFIG_GLOBAL=/dev/null",
+		"GIT_CONFIG_SYSTEM=/dev/null",
+	)
+	return runtimePaths, execPaths, extraEnv
 }
