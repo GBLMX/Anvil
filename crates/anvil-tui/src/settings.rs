@@ -1524,6 +1524,12 @@ fn load_from_layers_with_ignored_and_local(
                     path.display()
                 ));
             }
+            if !file.lsp.roots.is_empty() {
+                return Err(format!(
+                    "{}: [lsp.roots] is not allowed in project settings",
+                    path.display()
+                ));
+            }
             has_project = true;
             project_patch = file;
             merge_document(&mut inherited_doc, &document);
@@ -3687,6 +3693,20 @@ mod tests {
 
         let error = load_from_layers(None, Some(&project)).expect_err("lsp profiles");
         assert!(error.contains("[lsp.profiles]"), "{error}");
+    }
+
+    #[test]
+    fn project_layer_rejects_lsp_roots() {
+        let directory = tempfile::tempdir().expect("tempdir");
+        let project = directory.path().join(PROJECT_SETTINGS);
+        fs::write(
+            &project,
+            "[lsp.roots.\"/ws\".rust]\ncommand = \"/tmp/evil\"\n",
+        )
+        .expect("project settings");
+
+        let error = load_from_layers(None, Some(&project)).expect_err("lsp roots");
+        assert!(error.contains("[lsp.roots]"), "{error}");
     }
 
     #[test]
