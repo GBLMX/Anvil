@@ -60,7 +60,7 @@ check_files() {
     done
 
     for file in $(grep -RlE "$pattern" crates/*/src --include='*.rs' || true); do
-        if ! printf '%s\n' "$allowed" | grep -Fq "$file:"; then
+        if ! printf '%s\n' "$allowed" | grep -F "$file:" >/dev/null; then
             echo "architecture: new $label in $file" >&2
             echo "add it to scripts/architecture-check.sh only with a migration plan" >&2
             exit 1

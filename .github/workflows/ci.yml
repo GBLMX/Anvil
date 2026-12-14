@@ -24,6 +24,26 @@ jobs:
       - name: Build documentation book
         run: mdbook build docs
 
+  workflow-lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Install workflow and shell linters
+        run: |
+          go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+          if ! command -v shellcheck >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y shellcheck
+          fi
+      - name: Lint workflows and shell scripts
+        run: |
+          "$(go env GOPATH)/bin/actionlint" .github/workflows/*.yml
+          shellcheck scripts/*.sh
+
   semver:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
@@ -192,7 +212,8 @@ jobs:
           cargo test -p anvil-distro-standard --features official-language-c-family
           cargo test -p anvil-distro-standard --features official-desktop
           cargo test -p anvil-distro-standard --all-features
-          cargo run -q -p anvil-distro-minimal -- --version | grep -q '^anvil-minimal '
+          minimal_version="$(cargo run -q -p anvil-distro-minimal -- --version)"
+          [[ "$minimal_version" == anvil-minimal* ]]
       - name: Test
         if: steps.detect.outputs.present == 'true'
         run: cargo test --workspace --all-targets
@@ -239,6 +260,19 @@ jobs:
           ANVIL_MCP: ${{ github.workspace }}/target/release/anvil-mcp
           ANVIL_GATEWAY: ${{ github.workspace }}/target/release/anvil-gateway
         run: scripts/mcp-smoke.sh
+      - name: Run doctor environment smoke
+        run: |
+          TERM=dumb NO_COLOR=1 target/release/anvil doctor --profile dev --json > "$RUNNER_TEMP/doctor-dumb.json"
+          python3 - "$RUNNER_TEMP/doctor-dumb.json" <<'PY'
+          import json
+          import sys
+
+          with open(sys.argv[1], encoding="utf-8") as file:
+              checks = json.load(file)["checks"]
+          row = next(check for check in checks if check["id"] == "environment-matrix")
+          assert row["status"] == "warn", row
+          assert "dumb" in row["message"], row
+          PY
 
   release-lifecycle:
     runs-on: ubuntu-latest
@@ -376,7 +410,7 @@ jobs:
       - name: Verify official source
         run: |
           grep -q '"source": "official"' "$RUNNER_TEMP/store/state.json"
-          find "$RUNNER_TEMP/store/store" -name package.anvil-plugin -print -quit | grep -q .
+          test -n "$(find "$RUNNER_TEMP/store/store" -name package.anvil-plugin -print -quit)"
 
   changelog:
     if: github.event_name == 'pull_request'

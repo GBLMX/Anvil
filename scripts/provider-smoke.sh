@@ -58,12 +58,12 @@ status >/dev/null 2>&1 || {
 
 tmux -L "$session" send-keys -t smoke ':provider-query fixture.completion alpha' Enter
 for _ in $(seq 1 100); do
-  if tmux -L "$session" capture-pane -pt smoke | grep -q 'plugin fixture: 1 provider items'; then
+  if tmux -L "$session" capture-pane -pt smoke | grep 'plugin fixture: 1 provider items' >/dev/null; then
     break
   fi
   sleep 0.05
 done
-tmux -L "$session" capture-pane -pt smoke | grep -q 'plugin fixture: 1 provider items' || {
+tmux -L "$session" capture-pane -pt smoke | grep 'plugin fixture: 1 provider items' >/dev/null || {
   keep=1
   printf 'completion provider did not return one item\n' >&2
   exit 1
@@ -72,24 +72,24 @@ tmux -L "$session" capture-pane -pt smoke | grep -q 'plugin fixture: 1 provider 
 tmux -L "$session" send-keys -t smoke Escape
 tmux -L "$session" send-keys -t smoke ':provider-query fixture.picker alpha' Enter
 for _ in $(seq 1 100); do
-  if tmux -L "$session" capture-pane -pt smoke | grep -q 'Provider · Enter apply'; then
+  if tmux -L "$session" capture-pane -pt smoke | grep 'Provider · Enter apply' >/dev/null; then
     break
   fi
   sleep 0.05
 done
-tmux -L "$session" capture-pane -pt smoke | grep -q 'Provider · Enter apply' || {
+tmux -L "$session" capture-pane -pt smoke | grep 'Provider · Enter apply' >/dev/null || {
   keep=1
   printf 'picker provider overlay did not open\n' >&2
   exit 1
 }
 tmux -L "$session" send-keys -t smoke Enter
 for _ in $(seq 1 100); do
-  if tmux -L "$session" capture-pane -pt smoke | grep -q 'provider action applied'; then
+  if tmux -L "$session" capture-pane -pt smoke | grep 'provider action applied' >/dev/null; then
     break
   fi
   sleep 0.05
 done
-tmux -L "$session" capture-pane -pt smoke | grep -q 'provider action applied' || {
+tmux -L "$session" capture-pane -pt smoke | grep 'provider action applied' >/dev/null || {
   keep=1
   printf 'picker action did not reach the plugin\n' >&2
   exit 1
