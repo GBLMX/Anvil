@@ -112,6 +112,70 @@ enum PendingCall {
     },
 }
 
+enum ProviderCall<'a> {
+    Query {
+        id: u64,
+        handler: &'a str,
+        query: &'a str,
+        limit: u32,
+    },
+    Action {
+        id: u64,
+        handler: &'a str,
+        value: &'a str,
+    },
+}
+
+impl ProviderCall<'_> {
+    fn pending(&self) -> PendingCall {
+        match self {
+            Self::Query {
+                id,
+                handler,
+                query,
+                limit,
+            } => PendingCall::Provider {
+                id: *id,
+                handler: (*handler).to_owned(),
+                query: (*query).to_owned(),
+                limit: *limit,
+            },
+            Self::Action { id, handler, value } => PendingCall::ProviderAction {
+                id: *id,
+                handler: (*handler).to_owned(),
+                value: (*value).to_owned(),
+            },
+        }
+    }
+
+    fn send(&self, host: &mut dyn ManagedHost) -> SendOutcome {
+        match self {
+            Self::Query {
+                id,
+                handler,
+                query,
+                limit,
+            } => host.provider(*id, handler, query, *limit),
+            Self::Action { id, handler, value } => host.provider_action(*id, handler, value),
+        }
+    }
+}
+
+fn send_pending(host: &mut dyn ManagedHost, call: &PendingCall) -> SendOutcome {
+    match call {
+        PendingCall::Exec => host.exec(),
+        PendingCall::Provider {
+            id,
+            handler,
+            query,
+            limit,
+        } => host.provider(*id, handler, query, *limit),
+        PendingCall::ProviderAction { id, handler, value } => {
+            host.provider_action(*id, handler, value)
+        }
+    }
+}
+
 struct StartRequest<'a> {
     plugin_root: Option<&'a Path>,
     mode: StartMode,
@@ -687,52 +751,15 @@ impl PluginSupervisor {
         query: &str,
         limit: u32,
     ) -> Result<ExecOutcome, String> {
-        let entry = self
-            .entries
-            .get_mut(plugin_id)
-            .ok_or_else(|| format!("plugin {plugin_id} is not loaded"))?;
-        match entry.state {
-            HostState::Ready => {
-                let outcome = entry.host.as_mut().map_or(SendOutcome::Closed, |host| {
-                    host.provider(id, handler, query, limit)
-                });
-                match outcome {
-                    SendOutcome::Sent => {
-                        entry.last_activity = Some(Instant::now());
-                        Ok(ExecOutcome::Sent)
-                    }
-                    SendOutcome::Full => {
-                        if entry.pending.len() >= MAX_PENDING_CALLS {
-                            return Err(format!("plugin {plugin_id} request queue full"));
-                        }
-                        entry.pending.push_back(PendingCall::Provider {
-                            id,
-                            handler: handler.to_owned(),
-                            query: query.to_owned(),
-                            limit,
-                        });
-                        Ok(ExecOutcome::Queued)
-                    }
-                    SendOutcome::Closed => Err(format!("plugin {plugin_id} host channel closed")),
-                }
-            }
-            HostState::Registering | HostState::Starting => {
-                if entry.pending.len() >= MAX_PENDING_CALLS {
-                    return Err(format!("plugin {plugin_id} request queue full"));
-                }
-                entry.pending.push_back(PendingCall::Provider {
-                    id,
-                    handler: handler.to_owned(),
-                    query: query.to_owned(),
-                    limit,
-                });
-                Ok(ExecOutcome::Queued)
-            }
-            HostState::Disabled => Err(format!(
-                "plugin {plugin_id} disabled; run :plugin-enable {plugin_id}"
-            )),
-            _ => Err(format!("plugin {plugin_id} is not running")),
-        }
+        self.send_provider_call(
+            plugin_id,
+            ProviderCall::Query {
+                id,
+                handler,
+                query,
+                limit,
+            },
+        )
     }
 
     pub fn provider_action(
@@ -742,15 +769,24 @@ impl PluginSupervisor {
         handler: &str,
         value: &str,
     ) -> Result<ExecOutcome, String> {
+        self.send_provider_call(plugin_id, ProviderCall::Action { id, handler, value })
+    }
+
+    fn send_provider_call(
+        &mut self,
+        plugin_id: &str,
+        call: ProviderCall<'_>,
+    ) -> Result<ExecOutcome, String> {
         let entry = self
             .entries
             .get_mut(plugin_id)
             .ok_or_else(|| format!("plugin {plugin_id} is not loaded"))?;
         match entry.state {
             HostState::Ready => {
-                let outcome = entry.host.as_mut().map_or(SendOutcome::Closed, |host| {
-                    host.provider_action(id, handler, value)
-                });
+                let outcome = entry
+                    .host
+                    .as_mut()
+                    .map_or(SendOutcome::Closed, |host| call.send(host.as_mut()));
                 match outcome {
                     SendOutcome::Sent => {
                         entry.last_activity = Some(Instant::now());
@@ -760,11 +796,7 @@ impl PluginSupervisor {
                         if entry.pending.len() >= MAX_PENDING_CALLS {
                             return Err(format!("plugin {plugin_id} request queue full"));
                         }
-                        entry.pending.push_back(PendingCall::ProviderAction {
-                            id,
-                            handler: handler.to_owned(),
-                            value: value.to_owned(),
-                        });
+                        entry.pending.push_back(call.pending());
                         Ok(ExecOutcome::Queued)
                     }
                     SendOutcome::Closed => Err(format!("plugin {plugin_id} host channel closed")),
@@ -774,11 +806,7 @@ impl PluginSupervisor {
                 if entry.pending.len() >= MAX_PENDING_CALLS {
                     return Err(format!("plugin {plugin_id} request queue full"));
                 }
-                entry.pending.push_back(PendingCall::ProviderAction {
-                    id,
-                    handler: handler.to_owned(),
-                    value: value.to_owned(),
-                });
+                entry.pending.push_back(call.pending());
                 Ok(ExecOutcome::Queued)
             }
             HostState::Disabled => Err(format!(
@@ -1045,17 +1073,8 @@ impl PluginSupervisor {
                 .entries
                 .get_mut(plugin_id)
                 .and_then(|entry| entry.host.as_mut())
-                .map_or(SendOutcome::Closed, |host| match &call {
-                    PendingCall::Exec => host.exec(),
-                    PendingCall::Provider {
-                        id,
-                        handler,
-                        query,
-                        limit,
-                    } => host.provider(*id, handler, query, *limit),
-                    PendingCall::ProviderAction { id, handler, value } => {
-                        host.provider_action(*id, handler, value)
-                    }
+                .map_or(SendOutcome::Closed, |host| {
+                    send_pending(host.as_mut(), &call)
                 });
             match outcome {
                 SendOutcome::Sent => {
