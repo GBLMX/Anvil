@@ -90,6 +90,13 @@ impl Model {
     }
 
     pub(crate) fn active_document_state(&self) -> Document {
+        self.buffers
+            .document(self.buffers.active_id)
+            .cloned()
+            .unwrap_or_else(|| self.session_document_state())
+    }
+
+    fn session_document_state(&self) -> Document {
         Document {
             id: self.buffers.active_id,
             session: self.session.editor.clone(),
@@ -117,6 +124,15 @@ impl Model {
     }
 
     pub(crate) fn active_view_state(&self) -> View {
+        let view = if self.ui.focus.split {
+            self.buffers.split.as_ref().map(|pane| &pane.buffer)
+        } else {
+            self.buffers.active_view()
+        };
+        view.cloned().unwrap_or_else(|| self.session_view_state())
+    }
+
+    fn session_view_state(&self) -> View {
         let selections = self.current_selections();
         View {
             id: self
