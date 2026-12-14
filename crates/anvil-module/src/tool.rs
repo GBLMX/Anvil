@@ -466,4 +466,78 @@ mod tests {
             );
         }
     }
+
+    fn markdown_table_rows(markdown: &str, header: &str) -> Vec<Vec<String>> {
+        let mut rows = Vec::new();
+        let mut active = false;
+        for line in markdown.lines() {
+            let line = line.trim();
+            if !active {
+                if line == header {
+                    active = true;
+                }
+                continue;
+            }
+            if !line.starts_with('|') {
+                break;
+            }
+            if line.starts_with("|---") {
+                continue;
+            }
+            rows.push(
+                line.trim_matches('|')
+                    .split('|')
+                    .map(|cell| cell.trim().replace('`', "").to_owned())
+                    .collect(),
+            );
+        }
+        rows
+    }
+
+    #[test]
+    fn documented_tool_tables_match_catalog() {
+        let docs = include_str!("../../../docs/src/tool-catalog.md");
+        let lsp_docs = markdown_table_rows(docs, "| Language | Extensions | Executable |")
+            .into_iter()
+            .map(|row| (row[0].clone(), row[1].clone(), row[2].clone()))
+            .collect::<Vec<_>>();
+        let lsp_catalog = lsp_tools()
+            .map(|tool| {
+                (
+                    tool.name.to_owned(),
+                    tool.extensions.join(", "),
+                    tool.tool.to_owned(),
+                )
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(lsp_docs, lsp_catalog);
+
+        let other_docs =
+            markdown_table_rows(docs, "| Id | Kind | Languages | Executable | Execution |")
+                .into_iter()
+                .map(|row| {
+                    (
+                        row[0].clone(),
+                        row[1].to_ascii_lowercase(),
+                        row[2].to_ascii_lowercase(),
+                        row[3].clone(),
+                        row[4].clone(),
+                    )
+                })
+                .collect::<Vec<_>>();
+        let other_catalog = TOOL_CATALOG
+            .iter()
+            .filter(|tool| tool.kind != ToolKind::Lsp)
+            .map(|tool| {
+                (
+                    tool.id.to_owned(),
+                    tool.kind.as_str().to_owned(),
+                    tool.languages.join(", ").to_ascii_lowercase(),
+                    tool.tool.to_owned(),
+                    tool.execution.as_str().to_owned(),
+                )
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(other_docs, other_catalog);
+    }
 }
