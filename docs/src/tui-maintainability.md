@@ -11,7 +11,7 @@ file count or crate count as a goal.
 | Metric | Baseline |
 |---|---:|
 | Rust source files | 114 |
-| Source lines | 66,163 |
+| Source lines | 66,193 |
 | Normal dependencies | 31 |
 | `impl Model` blocks | 70 |
 | Files containing `impl Model` | 65 |
