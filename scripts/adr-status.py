@@ -3,8 +3,9 @@
 
 Default output is a Markdown table. `--json` emits one machine-readable
 object. `--check` verifies index/SUMMARY coverage, decision-class agreement,
-supersession links, and owner/review metadata; implementation drift and
-overdue reviews are warnings.
+supersession links, and owner/review metadata; implementation drift is an
+error unless listed in IMPLEMENTATION_DRIFT_ALLOWLIST, and overdue reviews are
+warnings.
 """
 
 from __future__ import annotations
@@ -55,6 +56,7 @@ DECISION_PHRASES = tuple(sorted(DECISION_MAP, key=len, reverse=True))
 IMPLEMENTATION_WORDS = ("implemented", "landed", "complete", "done", "closed")
 PENDING_WORDS = ("pending", "not implemented")
 REQUIRED_METADATA_FROM = 86
+IMPLEMENTATION_DRIFT_ALLOWLIST: frozenset[str] = frozenset()
 
 
 def read(path: Path) -> str:
@@ -241,10 +243,14 @@ def check(
             adr["implementation"] != row["implementation"]
             and "unspecified" not in {adr["implementation"], row["implementation"]}
         ):
-            warnings.append(
+            message = (
                 f"ADR-{number}: implementation drift: "
                 f"file={adr['implementation']} index={row['implementation']}"
             )
+            if number in IMPLEMENTATION_DRIFT_ALLOWLIST:
+                warnings.append(message)
+            else:
+                errors.append(message)
 
         field_refs = refs(adr["superseded_by"])
         mentions_superseded_by = "superseded by" in adr["status"].lower()
