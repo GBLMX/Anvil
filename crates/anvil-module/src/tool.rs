@@ -94,6 +94,20 @@ pub struct ToolSpec {
     pub remediation: &'static str,
 }
 
+/// Runtime metadata for one core LSP profile.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct LspProfileSpec {
+    pub id: &'static str,
+    pub name: &'static str,
+    pub tool: &'static str,
+    pub languages: &'static [&'static str],
+    pub extensions: &'static [&'static str],
+    pub candidates: &'static [&'static str],
+    pub args: &'static [&'static str],
+    pub root_markers: &'static [&'static str],
+    pub label: &'static str,
+}
+
 const LSP_SOURCES: &[&str] = &[
     "module-provider",
     "user-profile",
@@ -130,6 +144,189 @@ macro_rules! lsp {
             remediation: LSP_REMEDIATION,
         }
     };
+}
+
+macro_rules! lsp_profile {
+    (
+        $constant:ident,
+        $id:literal,
+        $name:literal,
+        $tool:literal,
+        $language:literal,
+        $extensions:expr,
+        $candidates:expr,
+        $args:expr,
+        $root_markers:expr,
+        $label:literal
+    ) => {
+        const $constant: LspProfileSpec = LspProfileSpec {
+            id: $id,
+            name: $name,
+            tool: $tool,
+            languages: &[$language],
+            extensions: $extensions,
+            candidates: $candidates,
+            args: $args,
+            root_markers: $root_markers,
+            label: $label,
+        };
+    };
+}
+
+lsp_profile!(
+    LSP_RUST_PROFILE,
+    "lsp-rust",
+    "Rust",
+    "rust-analyzer",
+    "rust",
+    &["rs"],
+    &["rust-analyzer"],
+    &[],
+    &["Cargo.toml"],
+    "rust-analyzer"
+);
+lsp_profile!(
+    LSP_GO_PROFILE,
+    "lsp-go",
+    "Go",
+    "gopls",
+    "go",
+    &["go"],
+    &["gopls"],
+    &[],
+    &["go.work", "go.mod"],
+    "gopls"
+);
+lsp_profile!(
+    LSP_PYTHON_PROFILE,
+    "lsp-python",
+    "Python",
+    "pyright-langserver",
+    "python",
+    &["py", "pyi"],
+    &["pyright-langserver", "basedpyright-langserver", "pylsp"],
+    &[],
+    &[
+        "pyproject.toml",
+        "setup.py",
+        "setup.cfg",
+        "requirements.txt"
+    ],
+    "python language server"
+);
+lsp_profile!(
+    LSP_TYPESCRIPT_PROFILE,
+    "lsp-typescript",
+    "TypeScript",
+    "typescript-language-server",
+    "typescript",
+    &["ts", "mts", "cts"],
+    &["typescript-language-server", "vtsls"],
+    &["--stdio"],
+    &["tsconfig.json", "jsconfig.json", "package.json"],
+    "typescript language server"
+);
+lsp_profile!(
+    LSP_TSX_PROFILE,
+    "lsp-tsx",
+    "TSX",
+    "typescript-language-server",
+    "typescriptreact",
+    &["tsx"],
+    &["typescript-language-server", "vtsls"],
+    &["--stdio"],
+    &["tsconfig.json", "jsconfig.json", "package.json"],
+    "typescript language server"
+);
+lsp_profile!(
+    LSP_JAVASCRIPT_PROFILE,
+    "lsp-javascript",
+    "JavaScript",
+    "typescript-language-server",
+    "javascript",
+    &["js", "mjs", "cjs"],
+    &["typescript-language-server", "vtsls"],
+    &["--stdio"],
+    &["tsconfig.json", "jsconfig.json", "package.json"],
+    "typescript language server"
+);
+lsp_profile!(
+    LSP_JSX_PROFILE,
+    "lsp-jsx",
+    "JSX",
+    "typescript-language-server",
+    "javascriptreact",
+    &["jsx"],
+    &["typescript-language-server", "vtsls"],
+    &["--stdio"],
+    &["tsconfig.json", "jsconfig.json", "package.json"],
+    "typescript language server"
+);
+lsp_profile!(
+    LSP_C_PROFILE,
+    "lsp-c",
+    "C",
+    "clangd",
+    "c",
+    &["c", "h"],
+    &["clangd"],
+    &[],
+    &[
+        "compile_commands.json",
+        "compile_flags.txt",
+        ".clangd",
+        "CMakeLists.txt",
+        "Makefile"
+    ],
+    "clangd"
+);
+lsp_profile!(
+    LSP_CPP_PROFILE,
+    "lsp-cpp",
+    "C++",
+    "clangd",
+    "cpp",
+    &["cc", "cpp", "cxx", "hpp", "hh", "hxx"],
+    &["clangd"],
+    &[],
+    &[
+        "compile_commands.json",
+        "compile_flags.txt",
+        ".clangd",
+        "CMakeLists.txt",
+        "Makefile"
+    ],
+    "clangd"
+);
+
+/// Core profiles resolved by the built-in LSP catalog.
+pub const CORE_LSP_PROFILES: &[LspProfileSpec] = &[
+    LSP_RUST_PROFILE,
+    LSP_GO_PROFILE,
+    LSP_PYTHON_PROFILE,
+    LSP_TYPESCRIPT_PROFILE,
+    LSP_TSX_PROFILE,
+    LSP_JAVASCRIPT_PROFILE,
+    LSP_JSX_PROFILE,
+    LSP_C_PROFILE,
+    LSP_CPP_PROFILE,
+];
+
+const fn lsp_tool_from_profile(profile: &LspProfileSpec) -> ToolSpec {
+    ToolSpec {
+        id: profile.id,
+        name: profile.name,
+        kind: ToolKind::Lsp,
+        languages: profile.languages,
+        extensions: profile.extensions,
+        tool: profile.tool,
+        provider: "builtin",
+        sources: LSP_SOURCES,
+        requirement: ToolRequirement::Optional,
+        execution: ToolExecution::SearchPath,
+        trigger: ToolTrigger::Startup,
+        remediation: LSP_REMEDIATION,
+    }
 }
 
 macro_rules! formatter {
@@ -172,7 +369,7 @@ macro_rules! test_tool {
 
 /// The single read-only metadata catalog.
 pub const TOOL_CATALOG: &[ToolSpec] = &[
-    lsp!("lsp-rust", "Rust", "rust-analyzer", "rust", &["rs"]),
+    lsp_tool_from_profile(&LSP_RUST_PROFILE),
     lsp!(
         "lsp-haskell",
         "Haskell",
@@ -180,50 +377,14 @@ pub const TOOL_CATALOG: &[ToolSpec] = &[
         "haskell",
         &["hs", "lhs"]
     ),
-    lsp!("lsp-go", "Go", "gopls", "go", &["go"]),
-    lsp!(
-        "lsp-python",
-        "Python",
-        "pyright-langserver",
-        "python",
-        &["py", "pyi"]
-    ),
-    lsp!(
-        "lsp-typescript",
-        "TypeScript",
-        "typescript-language-server",
-        "typescript",
-        &["ts", "mts", "cts"]
-    ),
-    lsp!(
-        "lsp-tsx",
-        "TSX",
-        "typescript-language-server",
-        "typescriptreact",
-        &["tsx"]
-    ),
-    lsp!(
-        "lsp-javascript",
-        "JavaScript",
-        "typescript-language-server",
-        "javascript",
-        &["js", "mjs", "cjs"]
-    ),
-    lsp!(
-        "lsp-jsx",
-        "JSX",
-        "typescript-language-server",
-        "javascriptreact",
-        &["jsx"]
-    ),
-    lsp!("lsp-c", "C", "clangd", "c", &["c", "h"]),
-    lsp!(
-        "lsp-cpp",
-        "C++",
-        "clangd",
-        "cpp",
-        &["cc", "cpp", "cxx", "hpp", "hh", "hxx"]
-    ),
+    lsp_tool_from_profile(&LSP_GO_PROFILE),
+    lsp_tool_from_profile(&LSP_PYTHON_PROFILE),
+    lsp_tool_from_profile(&LSP_TYPESCRIPT_PROFILE),
+    lsp_tool_from_profile(&LSP_TSX_PROFILE),
+    lsp_tool_from_profile(&LSP_JAVASCRIPT_PROFILE),
+    lsp_tool_from_profile(&LSP_JSX_PROFILE),
+    lsp_tool_from_profile(&LSP_C_PROFILE),
+    lsp_tool_from_profile(&LSP_CPP_PROFILE),
     lsp!("lsp-java", "Java", "jdtls", "java", &["java"]),
     lsp!("lsp-lua", "Lua", "lua-language-server", "lua", &["lua"]),
     lsp!(
@@ -539,5 +700,19 @@ mod tests {
             })
             .collect::<Vec<_>>();
         assert_eq!(other_docs, other_catalog);
+    }
+
+    #[test]
+    fn core_lsp_profiles_match_catalog_entries() {
+        for profile in CORE_LSP_PROFILES {
+            let extension = profile.extensions.first().expect("profile extension");
+            let spec = lsp_tool_for_extension(extension).expect("catalog entry");
+            assert_eq!(spec.id, profile.id);
+            assert_eq!(spec.name, profile.name);
+            assert_eq!(spec.tool, profile.tool);
+            assert_eq!(spec.languages, profile.languages);
+            assert_eq!(spec.extensions, profile.extensions);
+            assert_eq!(profile.candidates.first().copied(), Some(profile.tool));
+        }
     }
 }

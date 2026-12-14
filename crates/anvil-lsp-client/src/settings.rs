@@ -90,89 +90,21 @@ where
         .and_then(|extension| extension.to_str())
         .unwrap_or_default()
         .to_ascii_lowercase();
-    let (candidates, args, language_id, root_markers, label) = match extension.as_str() {
-        "rs" => (
-            vec!["rust-analyzer"],
-            Vec::new(),
-            "rust",
-            vec!["Cargo.toml"],
-            "rust-analyzer",
-        ),
-        "go" => (
-            vec!["gopls"],
-            Vec::new(),
-            "go",
-            vec!["go.work", "go.mod"],
-            "gopls",
-        ),
-        "py" | "pyi" => (
-            vec!["pyright-langserver", "basedpyright-langserver", "pylsp"],
-            Vec::new(),
-            "python",
-            vec![
-                "pyproject.toml",
-                "setup.py",
-                "setup.cfg",
-                "requirements.txt",
-            ],
-            "python language server",
-        ),
-        "ts" | "mts" | "cts" => (
-            vec!["typescript-language-server", "vtsls"],
-            vec!["--stdio".to_owned()],
-            "typescript",
-            vec!["tsconfig.json", "jsconfig.json", "package.json"],
-            "typescript language server",
-        ),
-        "tsx" => (
-            vec!["typescript-language-server", "vtsls"],
-            vec!["--stdio".to_owned()],
-            "typescriptreact",
-            vec!["tsconfig.json", "jsconfig.json", "package.json"],
-            "typescript language server",
-        ),
-        "js" | "mjs" | "cjs" => (
-            vec!["typescript-language-server", "vtsls"],
-            vec!["--stdio".to_owned()],
-            "javascript",
-            vec!["tsconfig.json", "jsconfig.json", "package.json"],
-            "typescript language server",
-        ),
-        "jsx" => (
-            vec!["typescript-language-server", "vtsls"],
-            vec!["--stdio".to_owned()],
-            "javascriptreact",
-            vec!["tsconfig.json", "jsconfig.json", "package.json"],
-            "typescript language server",
-        ),
-        "c" | "h" => (
-            vec!["clangd"],
-            Vec::new(),
-            "c",
-            vec![
-                "compile_commands.json",
-                "compile_flags.txt",
-                ".clangd",
-                "CMakeLists.txt",
-                "Makefile",
-            ],
-            "clangd",
-        ),
-        "cc" | "cpp" | "cxx" | "hpp" | "hh" | "hxx" => (
-            vec!["clangd"],
-            Vec::new(),
-            "cpp",
-            vec![
-                "compile_commands.json",
-                "compile_flags.txt",
-                ".clangd",
-                "CMakeLists.txt",
-                "Makefile",
-            ],
-            "clangd",
-        ),
-        _ => return None,
-    };
+    let profile = anvil_module::tool::CORE_LSP_PROFILES
+        .iter()
+        .find(|profile| {
+            profile
+                .extensions
+                .iter()
+                .any(|candidate| candidate.eq_ignore_ascii_case(&extension))
+        })?;
+    let language_id = profile.languages.first().copied()?;
+    let candidates = profile.candidates.to_vec();
+    let args = profile
+        .args
+        .iter()
+        .map(|argument| (*argument).to_owned())
+        .collect::<Vec<_>>();
     let command = command_override(language_id, &args)
         .map(|(tool, args)| (tool, args, ToolSource::UserCommands))
         .or_else(|| {
@@ -199,8 +131,12 @@ where
         source,
         args,
         language_id: language_id.to_owned(),
-        root_markers: root_markers.into_iter().map(str::to_owned).collect(),
-        label: label.to_owned(),
+        root_markers: profile
+            .root_markers
+            .iter()
+            .map(|marker| (*marker).to_owned())
+            .collect(),
+        label: profile.label.to_owned(),
         initialization_options,
         env: BTreeMap::new(),
         settings: serde_json::Value::Null,
