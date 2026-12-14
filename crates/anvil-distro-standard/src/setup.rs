@@ -377,7 +377,11 @@ fn apply_setup(
             );
         }
         let tool = status.tool.clone().unwrap_or_default();
-        let Some(path) = status.tool.as_deref().and_then(resolve_existing) else {
+        let Some(path) = status
+            .tool
+            .as_deref()
+            .and_then(crate::tool_probe::resolve_tool)
+        else {
             return apply_setup_failure(
                 root,
                 service,
@@ -460,7 +464,7 @@ fn collect(root: &Path, service: Option<&dyn LanguageToolingService>) -> Vec<Lan
             let settings = anvil_tui::resolve_lsp_settings_with_service(&probe, root, service);
             match settings {
                 Some(settings) => {
-                    let path = resolve_existing(&settings.tool);
+                    let path = crate::tool_probe::resolve_tool(&settings.tool);
                     let provider = provider_for(&settings.tool, &settings.label);
                     LanguageStatus {
                         name,
@@ -481,7 +485,7 @@ fn collect(root: &Path, service: Option<&dyn LanguageToolingService>) -> Vec<Lan
                         .map(|tool| provider_for(tool, label.as_deref().unwrap_or(name)));
                     LanguageStatus {
                         name,
-                        path: tool.as_deref().and_then(resolve_existing),
+                        path: tool.as_deref().and_then(crate::tool_probe::resolve_tool),
                         tool,
                         label,
                         provider,
@@ -492,14 +496,6 @@ fn collect(root: &Path, service: Option<&dyn LanguageToolingService>) -> Vec<Lan
             }
         })
         .collect()
-}
-
-fn resolve_existing(tool: &str) -> Option<PathBuf> {
-    let path = Path::new(tool);
-    if path.is_absolute() || path.components().count() > 1 {
-        return path.is_file().then(|| path.to_path_buf());
-    }
-    find_tool_path(&[tool])
 }
 
 fn print_check(statuses: &[LanguageStatus], found: usize, missing: usize, no_profile: usize) {

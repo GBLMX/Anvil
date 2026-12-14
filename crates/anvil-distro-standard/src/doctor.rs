@@ -678,7 +678,7 @@ fn check_lsp_catalog() -> DoctorCheck {
 fn lsp_catalog_check(profiles: &[anvil_tui::ExplicitLspProfile]) -> DoctorCheck {
     let missing_executables = profiles
         .iter()
-        .filter(|profile| !lsp_executable_exists(&profile.tool))
+        .filter(|profile| crate::tool_probe::resolve_tool(&profile.tool).is_none())
         .map(|profile| format!("{} ({})", profile.language_id, profile.tool))
         .collect::<Vec<_>>();
     if missing_executables.is_empty() {
@@ -801,15 +801,6 @@ fn check_tool_catalog_with(catalog: &[anvil_module::tool::ToolSpec]) -> DoctorCh
         message.push_str(&format!("; versions: {}", versions.join(", ")));
     }
     check("tool-catalog", DoctorLevel::Ok, message, "")
-}
-
-fn lsp_executable_exists(command: &str) -> bool {
-    let path = Path::new(command);
-    if path.is_absolute() || path.components().count() > 1 {
-        path.is_file()
-    } else {
-        anvil_lsp_client::find_tool_path(&[command]).is_some()
-    }
 }
 
 fn doctor_json(

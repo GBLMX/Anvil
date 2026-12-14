@@ -127,17 +127,7 @@ fn probe_path(extension: &str) -> PathBuf {
 }
 
 fn tool_on_path(tool: &str) -> bool {
-    let path = Path::new(tool);
-    if path.components().count() > 1 {
-        return path.is_file();
-    }
-    let Some(paths) = std::env::var_os("PATH") else {
-        return false;
-    };
-    std::env::split_paths(&paths).any(|directory| {
-        directory.join(tool).is_file()
-            || cfg!(windows) && directory.join(format!("{tool}.exe")).is_file()
-    })
+    anvil_lsp_client::find_tool_path(&[tool]).is_some()
 }
 
 #[cfg(test)]

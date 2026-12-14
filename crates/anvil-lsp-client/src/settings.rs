@@ -1,6 +1,8 @@
 //! Language-server discovery and per-extension settings.
 
 use std::collections::BTreeMap;
+#[cfg(unix)]
+use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
 use anvil_module::language::{LanguageServerSpec, LanguageToolingService};
@@ -207,7 +209,28 @@ where
 
 /// Finds the first executable candidate in the shared tool search path.
 pub fn find_tool_path(candidates: &[&str]) -> Option<PathBuf> {
+    if candidates.len() == 1 {
+        let candidate = Path::new(candidates[0]);
+        if candidate.is_absolute() || candidate.components().count() > 1 {
+            return is_executable(candidate).then(|| candidate.to_path_buf());
+        }
+    }
     find_tool_in(candidates, &tool_search_directories())
+}
+fn is_executable(path: &Path) -> bool {
+    if !path.is_file() {
+        return false;
+    }
+    #[cfg(unix)]
+    {
+        std::fs::metadata(path)
+            .map(|metadata| metadata.permissions().mode() & 0o111 != 0)
+            .unwrap_or(false)
+    }
+    #[cfg(not(unix))]
+    {
+        true
+    }
 }
 
 fn find_tool(candidates: &[&str]) -> Option<String> {
@@ -314,7 +337,7 @@ fn find_tool_in(candidates: &[&str], directories: &[PathBuf]) -> Option<PathBuf>
     for directory in directories {
         for candidate in candidates {
             let path = directory.join(candidate);
-            if path.is_file() {
+            if is_executable(&path) {
                 return Some(path);
             }
         }
@@ -383,6 +406,13 @@ mod tests {
         let directory = tempfile::tempdir().expect("tempdir");
         let tool = directory.path().join("marksman");
         std::fs::write(&tool, b"test").expect("write tool");
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&tool, std::fs::Permissions::from_mode(0o644)).expect("chmod");
+            assert!(find_tool_in(&["marksman"], &[directory.path().to_path_buf()]).is_none());
+            std::fs::set_permissions(&tool, std::fs::Permissions::from_mode(0o755)).expect("chmod");
+        }
         let found = find_tool_in(&["marksman"], &[directory.path().to_path_buf()])
             .expect("tool in fallback directory");
         assert_eq!(found, tool);
