@@ -13,6 +13,11 @@ use ratatui::{
     text::{Line, Span},
     widgets::{Block, BorderType, Clear, Paragraph},
 };
+use std::{
+    collections::hash_map::DefaultHasher,
+    hash::{Hash, Hasher},
+    rc::Rc,
+};
 use unicode_segmentation::UnicodeSegmentation;
 use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
 
@@ -338,12 +343,53 @@ struct BufferTab {
     width: usize,
 }
 
+#[derive(Default)]
+pub(crate) struct BufferTabsCache {
+    signature: Option<u64>,
+    tabs: Rc<Vec<BufferTab>>,
+    active: usize,
+}
+
 pub(crate) struct BufferTabHit {
     pub range: std::ops::Range<u16>,
     pub buffer: Option<usize>,
 }
 
-fn buffer_tabs(model: &Model) -> (Vec<BufferTab>, usize) {
+fn buffer_tabs_signature(model: &Model) -> u64 {
+    let mut hasher = DefaultHasher::new();
+    model.appearance.ascii_icons.hash(&mut hasher);
+    model.appearance.icons_mtime.hash(&mut hasher);
+    model.appearance.icons_revision.hash(&mut hasher);
+    theme::generation().hash(&mut hasher);
+    model.buffers.active.hash(&mut hasher);
+    model.buffers.active_id.hash(&mut hasher);
+    for view in &model.buffers.entries {
+        view.id.hash(&mut hasher);
+        view.document.hash(&mut hasher);
+        match model.buffers.document(view.document) {
+            Some(document) => {
+                document.path.hash(&mut hasher);
+                document.modified.hash(&mut hasher);
+                document.missing.hash(&mut hasher);
+            }
+            None => 0u8.hash(&mut hasher),
+        }
+    }
+    model.pager.back.is_some().hash(&mut hasher);
+    if model.pager.back.is_some() {
+        model.pager.title.hash(&mut hasher);
+    }
+    hasher.finish()
+}
+
+fn buffer_tabs(model: &Model) -> (Rc<Vec<BufferTab>>, usize) {
+    let signature = buffer_tabs_signature(model);
+    {
+        let cache = model.appearance.buffer_tabs_cache.borrow();
+        if cache.signature == Some(signature) {
+            return (Rc::clone(&cache.tabs), cache.active);
+        }
+    }
     let ascii_icons = model.appearance.ascii_icons;
     let icons = &model.appearance.icons;
     let mut tabs: Vec<BufferTab> = model
@@ -406,6 +452,13 @@ fn buffer_tabs(model: &Model) -> (Vec<BufferTab>, usize) {
             width,
         });
         active = tabs.len() - 1;
+    }
+    let tabs = Rc::new(tabs);
+    {
+        let mut cache = model.appearance.buffer_tabs_cache.borrow_mut();
+        cache.signature = Some(signature);
+        cache.tabs = Rc::clone(&tabs);
+        cache.active = active;
     }
     (tabs, active)
 }
@@ -495,11 +548,10 @@ pub(crate) fn buffer_tab_at(model: &Model, width: u16, offset: u16) -> Option<us
 }
 
 fn buffer_bar_line(model: &Model, width: u16) -> Line<'static> {
-    let (mut tabs, active) = buffer_tabs(model);
+    let (tabs, active) = buffer_tabs(model);
     if tabs.is_empty() {
         return Line::default();
     }
-    tabs[active].style = theme::selected();
     let (start, end) = buffer_tab_window(&tabs, active, width);
     let mut spans = Vec::new();
     if start > 0 {
@@ -509,12 +561,17 @@ fn buffer_bar_line(model: &Model, width: u16) -> Line<'static> {
         if index > start {
             spans.push(Span::styled("│", theme::panel().fg(theme::border_color())));
         }
-        spans.push(Span::styled(" ", tab.style));
+        let style = if index == active {
+            theme::selected()
+        } else {
+            tab.style
+        };
+        spans.push(Span::styled(" ", style));
         if let Some((text, color)) = &tab.icon {
-            spans.push(Span::styled(text.clone(), tab.style.fg(*color)));
-            spans.push(Span::styled(" ", tab.style));
+            spans.push(Span::styled(text.clone(), style.fg(*color)));
+            spans.push(Span::styled(" ", style));
         }
-        spans.push(Span::styled(tab_label(tab, width), tab.style));
+        spans.push(Span::styled(tab_label(tab, width), style));
     }
     if end < tabs.len() {
         spans.push(Span::styled(

@@ -107,6 +107,7 @@ thread_local! {
     static LAST_RELOAD_CHECK: Cell<Option<Instant>> = const { Cell::new(None) };
     static WARNINGS: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
     static COLOR_PROFILE: Cell<Option<ColorProfile>> = const { Cell::new(None) };
+    static ACTIVE_GENERATION: Cell<u64> = const { Cell::new(0) };
 }
 
 fn detect_color_profile() -> ColorProfile {
@@ -161,6 +162,11 @@ fn refresh_active() {
         ColorProfile::NoColor | ColorProfile::Dumb => monochrome_theme(theme),
     }));
     ACTIVE.with(|active| active.set(theme));
+    ACTIVE_GENERATION.with(|generation| generation.set(generation.get().wrapping_add(1)));
+}
+
+pub fn generation() -> u64 {
+    ACTIVE_GENERATION.with(Cell::get)
 }
 
 fn theme_dir() -> Option<PathBuf> {

@@ -1220,6 +1220,10 @@ pub(crate) struct AppearanceState {
     pub(crate) icons_checked_at: Option<Instant>,
     /// Whether the theme choice is persisted.
     pub(crate) persist_theme: bool,
+    /// Incremented when workspace icon overrides are reloaded.
+    pub(crate) icons_revision: u64,
+    /// Cached tab strip for the current buffer/appearance snapshot.
+    pub(crate) buffer_tabs_cache: std::cell::RefCell<crate::render::BufferTabsCache>,
 }
 
 pub(crate) struct BufferState {

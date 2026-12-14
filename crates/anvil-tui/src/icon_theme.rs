@@ -411,6 +411,7 @@ impl crate::Model {
                     );
                 }
                 self.appearance.icons = icons;
+                self.appearance.icons_revision = self.appearance.icons_revision.wrapping_add(1);
             }
             Err(error) => {
                 self.notify(
