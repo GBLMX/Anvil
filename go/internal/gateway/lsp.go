@@ -7,6 +7,7 @@ import (
 	"os"
 	"slices"
 	"strings"
+	"sync"
 
 	"github.com/GBLMX/Anvil/go/internal/execpolicy"
 	"github.com/GBLMX/Anvil/go/internal/fsroot"
@@ -117,9 +118,10 @@ func (s *Server) lspStart(ctx context.Context, req request, state *connectionSta
 		if old != nil {
 			_ = old.Close()
 		}
-		go s.forwardLSP(ctx, state, manager)
+		crashOnce := &sync.Once{}
+		go s.forwardLSP(ctx, state, manager, crashOnce)
 		go s.forwardLSPStderr(ctx, state, manager)
-		go s.watchLSP(ctx, state, manager)
+		go s.watchLSP(ctx, state, manager, crashOnce)
 		return map[string]bool{"started": true}, nil
 	}
 	if err := execpolicy.Validate(params.Tool, params.Args); err != nil {
@@ -159,9 +161,10 @@ func (s *Server) lspStart(ctx context.Context, req request, state *connectionSta
 	if old != nil {
 		_ = old.Close()
 	}
-	go s.forwardLSP(ctx, state, manager)
+	crashOnce := &sync.Once{}
+	go s.forwardLSP(ctx, state, manager, crashOnce)
 	go s.forwardLSPStderr(ctx, state, manager)
-	go s.watchLSP(ctx, state, manager)
+	go s.watchLSP(ctx, state, manager, crashOnce)
 	return map[string]bool{"started": true}, nil
 }
 
@@ -183,12 +186,12 @@ func (s *Server) lspSend(req request, state *connectionState) (any, *rpcError) {
 	return map[string]bool{"sent": true}, nil
 }
 
-func (s *Server) forwardLSP(ctx context.Context, state *connectionState, manager *lsp.Manager) {
+func (s *Server) forwardLSP(ctx context.Context, state *connectionState, manager *lsp.Manager, crashOnce *sync.Once) {
 	for {
 		body, err := manager.Recv()
 		if err != nil {
 			if ctx.Err() == nil {
-				s.notifyLSP(state, "lsp.crashed", map[string]string{"message": err.Error()})
+				s.notifyLSPCrash(state, crashOnce, err.Error())
 			}
 			return
 		}
@@ -197,11 +200,22 @@ func (s *Server) forwardLSP(ctx context.Context, state *connectionState, manager
 	}
 }
 
-func (s *Server) watchLSP(ctx context.Context, state *connectionState, manager *lsp.Manager) {
-	_ = manager.Wait()
-	if ctx.Err() == nil {
-		s.notifyLSP(state, "lsp.crashed", map[string]string{"message": "language server exited"})
+func (s *Server) watchLSP(ctx context.Context, state *connectionState, manager *lsp.Manager, crashOnce *sync.Once) {
+	err := manager.Wait()
+	if ctx.Err() != nil {
+		return
 	}
+	message := "language server exited"
+	if err != nil {
+		message = err.Error()
+	}
+	s.notifyLSPCrash(state, crashOnce, message)
+}
+
+func (s *Server) notifyLSPCrash(state *connectionState, crashOnce *sync.Once, message string) {
+	crashOnce.Do(func() {
+		s.notifyLSP(state, "lsp.crashed", map[string]string{"message": message})
+	})
 }
 
 func (s *Server) forwardLSPStderr(ctx context.Context, state *connectionState, manager *lsp.Manager) {
